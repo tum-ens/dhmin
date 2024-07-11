@@ -49,6 +49,7 @@ def create_model(vertex, edge, params={}, timesteps=[]):
         'thermal_loss_fix': 20e-3, # (kW/m) fixed thermal losses
         'thermal_loss_var': 1e-7, # (kW/kW/m) variable thermal losses
         'concurrence': 1, # (%) concurrence effect
+        'a': 1, # actual connection rate
     }
 
     # Entity edge contains column 'Edge' as index. This model (in contrast to
@@ -181,6 +182,9 @@ def create_model(vertex, edge, params={}, timesteps=[]):
     m.dt = pyomo.Param(m.timesteps, initialize={t[0]: t[1] for t in timesteps})
     m.scaling_factor = pyomo.Param(m.timesteps, initialize={t[0]: t[2] for t in timesteps})
 
+    # initialize actual connection rate
+    m.a = pyomo.Param(initialize=tech_parameters['a'])
+
     # Variables
     m.costs = pyomo.Var(m.cost_types)
     m.x = pyomo.Var(m.edge, within=pyomo.Binary)
@@ -303,15 +307,14 @@ def source_vertices_rule(m, i, t):
     else:
         return m.Q[i, t] <= 0
 
-    # add rule
-
+# add rule
 def max_connection_rate_rule(m):
     peak_load_installed = sum(m.x[i, j] * m.edges['peak'][i, j]
                               for (i, j) in m.edge)
     total_peak_load = sum(m.edges['peak'][i, j]
                           for (i, j) in m.edge)
-    cnct_rate = 1
-    return peak_load_installed <= total_peak_load * cnct_rate
+    # cnct_rate = 1
+    return peak_load_installed <= total_peak_load * m.a
 
     # minimize total costs (network + heat - revenue)
 

@@ -5,16 +5,17 @@ import geopandas
 import pyomo.environ
 from pyomo.opt.base import SolverFactory
 from pathlib import Path
+import os
 
+current_path = os.getcwd()
 # config
-vertex_file = u'E:/OneDrive - TUM/Semester 4/dhmin/Streetnetwork/München/vertices_filled.shp'
-edge_file = u'E:/OneDrive - TUM/Semester 4/dhmin/Streetnetwork/München/edges_filled.shp'
-# vertex_file = 'ffb/shp/vertices.shp'
-# edge_file = 'ffb/edges_filled.shp'
-# vertex_file = 'shp/mnl/vertex.shp'
-# edge_file = 'shp/mnl_cp/edge_utf8.shp'
-params = {'r_heat':0.07} # only specify changed values
-# timesteps = []
+vertex_file = os.path.join(current_path, 'Streetnetwork', 'Gersthofen', 'vertices_filled.shp')
+edge_file = os.path.join(current_path, 'Streetnetwork', 'Gersthofen', 'edges_filled_mod.shp')
+
+params = {'r_heat':0.10, # only specify changed values
+          'a': 100/100}  # actual connection rate
+
+# timesteps = [] # default timesteps
 # timesteps = [(1600,.8),(1040,.5)] # list of (duration [hours], scaling_factor) tuples
                               # annual fulload hours = sum(t, duration[t]*sf[t]) = 1800
 
@@ -33,23 +34,15 @@ edge['edge'] = edge['vertex1'].astype(str) + edge['vertex2'].astype(str)
 
 # ... and set indices to agree with Excel format
 vertex.set_index(['vertex'], inplace=True)
-# vertex.set_index(['Vertex'], inplace=True)
 edge.set_index(['edge', 'vertex1', 'vertex2'], inplace=True)
-# edge.set_index(['Edge', 'Vertex1', 'Vertex2'], inplace=True)
 
-
-
-# at this point, rundh.py and rundhshp.py work identically!
-# dhmin.create_model must not rely on vertex/edge DataFrames to contain any
-# geometry information
+# Location of excess heat plant in case study
+# vertex.loc[298, ['init', 'capacity', 'cost_heat']] = [1, 1863888.89, 0.01] # Kaufbeuren
+# vertex.loc[170, ['init', 'capacity', 'cost_heat']] = [1, 597083.33, 0.01] # Gersthofen
 
 # get model
 # create instance
-# solver interface (GLPK)
 prob = dhmin.create_model(vertex, edge, params)
-# solver = SolverFactory('glpk')
-# solver.options["mipgap"] = 0.001
-# solver.options['dual'] = None
 solver = SolverFactory('gurobi')
 
 # reference with list of option names
@@ -57,18 +50,15 @@ solver = SolverFactory('gurobi')
 # optim.set_options("logfile={}".format(logfile))
 # optim.set_options("NumericFocus=3")
 # optim.set_options("Crossover=0")
-solver.set_options("Method=4") # ohne method concurrent optimization
-solver.set_options("BarConvTol=1e-4")
-solver.set_options("Threads=4")
-solver.set_options("timelimit=10000")  # seconds
-solver.set_options("mipgap=1e-3")  # default = 1e-4
+# solver.set_options("Method=4") # ohne method concurrent optimization
+# solver.set_options("BarConvTol=1e-7")
+# solver.set_options("Threads=4")
+solver.set_options("timelimit=1000")  # seconds
+solver.set_options("mipgap=1e-4")  # default = 1e-4
 
-# result = solver.solve(prob, timelimit=100, tee=True, )
-result = solver.solve(prob, tee=True, )
+
+result = solver.solve(prob, tee=True)
 prob.solutions.load_from(result)
-
-# use special-purpose function to plot power flows (works unchanged!)
-# dhmintools.plot_flows_min(prob)
 
 # read time-independent variable values to DataFrame
 # (list all variables using dhmin.list_entities(instance, 'variables')
@@ -88,8 +78,7 @@ caps.index.names = list(edge.index.names)
 
 # join optimal capacities with edge for geometry
 edge_w_caps = edge.join(caps)
-# edge_w_caps.to_file('ffb/p=0.5_a=0.2.shp')
 
-# edge_w_caps.to_file('shp/mnl/edge_w_caps.shp')
+# export to file
 edge_file_path = Path(edge_file).parent
-edge_w_caps.to_file(edge_file_path / 'edge_w_caps_a.shp')
+edge_w_caps.to_file(edge_file_path / 'edge_w_caps.shp')
