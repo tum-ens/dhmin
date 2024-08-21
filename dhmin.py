@@ -3,16 +3,10 @@
 """
 
 import warnings
-try:
-    import pyomo.core as pyomo
-except ImportError:
-    import coopr.pyomo as pyomo
-    warnings.warn("Support for Pyomo 3.x is now deprecated and will be removed"
-                  "removed with the next release. Please upgrade to Pyomo 4.",
-                  FutureWarning, stacklevel=2)
+import pyomo.core as pyomo
+
 import numpy as np
 import pandas as pd
-
 
 def read_excel(filename):
     """Read input Excel file and return dict of DataFrames for each sheet.
@@ -76,16 +70,17 @@ def create_model(vertex, edge, params={}, timesteps=[]):
     # Entity edge contains column 'Edge' as index. This model (in contrast to
     # the old GAMS version) does not use the 'Edge' ID on its own, so remove the
     # edge ID from the index ('Edge', 'Vertex1', 'Vertex2')
-    edges = edge.reset_index('Edge')
+    #edges = edge.reset_index('Edge')
             
     # replace default parameter values with user-defined ones, if specified
     tech_parameters.update(params)
     
     # make edges symmetric by duplicating each row (i,j) to (j,i)
-    edges_tmp = edges
+    edges_tmp = edge.copy()
     edges_tmp.index.names = ['Vertex2', 'Vertex1']
     edges_tmp = edges_tmp.reorder_levels(['Vertex1', 'Vertex2'])
-    edges = edges_tmp.append(edges, verify_integrity=True)
+    # edges = edges_tmp.append(edges, verify_integrity=True)
+    edges = pd.concat([edge, edges_tmp], verify_integrity=True)
     del edges_tmp
     
     # derive list of neighbours for each vertex
@@ -119,7 +114,7 @@ def create_model(vertex, edge, params={}, timesteps=[]):
         # and set availability matrix so that 'v0' is off in that timestep
         availability = np.ones((len(timesteps) + len(source_vertex), 
                                 len(source_vertex)), 
-                               dtype=np.int)
+                               dtype=int)
         
         for i, v0 in enumerate(source_vertex):
             availability[len(timesteps), i] = 0
@@ -129,7 +124,7 @@ def create_model(vertex, edge, params={}, timesteps=[]):
         timesteps = [('t0', 1, 1)]
         availability = np.ones((1, 
                                 len(source_vertex)), 
-                               dtype=np.int)
+                               dtype=int)
      
     # MODEL
     
@@ -286,13 +281,13 @@ def pipe_capacity_rule(m, i, j, t):
     return m.Pin[i,j,t] <= m.Pmax[i,j]
     
 def pipe_usage_rule(m, i,j ,t):
-    return m.Pin[i,j,t] <= m.y[i,j,t] * m.edges.ix[i,j]['cap_max']
+    return m.Pin[i,j,t] <= m.y[i,j,t] * m.edges.loc[(i,j), 'cap_max']
     
 def must_build_rule(m, i, j):
-    return m.x[i,j] >= m.edges.ix[i,j]['must_build']
+    return m.x[i,j] >= m.edges.loc[(i,j), 'must_build']
 
 def build_capacity_rule(m, i, j):
-    return m.Pmax[i,j] <= m.x[i,j] * m.edges.ix[i,j]['cap_max']
+    return m.Pmax[i,j] <= m.x[i,j] * m.edges.loc[(i,j), 'cap_max']
 
 def unidirectionality_rule(m, i, j, t):
     return m.y[i,j,t] + m.y[j,i,t] <= 1
@@ -308,7 +303,7 @@ def built_then_use_rule(m, i, j, t):
     
 def source_vertices_rule(m, i, t):
     if i in m.source_vertex:
-        return m.Q[i,t] <= m.vertices.ix[i]['capacity'] * m.availability[i,t]
+        return m.Q[i,t] <= m.vertices.loc[i]['capacity'] * m.availability[i,t]
     else:
         return m.Q[i,t] <= 0
 
@@ -347,200 +342,25 @@ def anf(n, i):
     """
     return (1+i)**n * i / ((1+i)**n - 1)
 
-
-def get_entity(instance, name):
-    """ Return a DataFrame for an entity in model instance.
-
-    Args:
-        instance: a Pyomo ConcreteModel instance
-        name: name of a Set, Param, Var, Constraint or Objective
-
-    Returns:
-        a single-columned Pandas DataFrame with domain as index
+def extract_variable_values(model, var_name):
+    """Extract values of a Pyomo variable and return as a Pandas DataFrame.
+        # for v in prob.component_objects(pyo.Var, active=True):
+        #     print("Variable",v)
+        #     if v.name == "costs":
+        #         for index in v:
+        #             print ("   ",index, pyo.value(v[index]))
+        # for v in prob.component_data_objects(pyo.Var, active=True):
+        #     print(v, pyo.value(v))
     """
+    var = getattr(model, var_name)  # Access variable by name
 
-    # retrieve entity, its type and its onset names
-    entity = instance.__getattribute__(name)
-    labels = _get_onset_names(entity)
+    # Create a list for all values in the variable
+    var_data = [var[index].value for index in var.keys()]
 
-    # extract values
-    if isinstance(entity, pyomo.Set):
-        # Pyomo sets don't have values, only elements
-        results = pd.DataFrame([(v, 1) for v in entity.value])
+    # Create a MultiIndex from the variable keys
+    index = pd.MultiIndex.from_tuples(var.keys(), names=['Vertex1', 'Vertex2'])
 
-        # for unconstrained sets, the column label is identical to their index
-        # hence, make index equal to entity name and append underscore to name
-        # (=the later column title) to preserve identical index names for both
-        # unconstrained supersets
-        if not labels:
-            labels = [name]
-            name = name+'_'
-
-    elif isinstance(entity, pyomo.Param):
-        if entity.dim() > 1:
-            results = pd.DataFrame([v[0]+(v[1],) for v in entity.items()])
-        else:
-            results = pd.DataFrame(entity.items())
-    else:
-        # create DataFrame
-        if entity.dim() > 1:
-            # concatenate index tuples with value if entity has
-            # multidimensional indices v[0]
-            results = pd.DataFrame(
-                [v[0]+(v[1].value,) for v in entity.items()])
-        else:
-            # otherwise, create tuple from scalar index v[0]
-            results = pd.DataFrame(
-                [(v[0], v[1].value) for v in entity.items()])
-
-    # check for duplicate onset names and append one to several "_" to make
-    # them unique, e.g. ['sit', 'sit', 'com'] becomes ['sit', 'sit_', 'com']
-    for k, label in enumerate(labels):
-        if label in labels[:k]:
-            labels[k] = labels[k] + "_"
-
-    if not results.empty:
-        # name columns according to labels + entity name
-        results.columns = labels + [name]
-        results.set_index(labels, inplace=True)
-
-    return results
-
-
-def get_entities(instance, names):
-    """ Return one DataFrame with entities in columns and a common index.
-
-    Works only on entities that share a common domain (set or set_tuple), which
-    is used as index of the returned DataFrame.
-
-    Args:
-        instance: a Pyomo ConcreteModel instance
-        names: list of entity names (as returned by list_entities)
-
-    Returns:
-        a Pandas DataFrame with entities as columns and domains as index
-    """
-
-    df = pd.DataFrame()
-    for name in names:
-        other = get_entity(instance, name)
-
-        if df.empty:
-            df = other
-        else:
-            index_names_before = df.index.names
-
-            df = df.join(other, how='outer')
-
-            if index_names_before != df.index.names:
-                df.index.names = index_names_before
+    # Convert to DataFrame
+    df = pd.DataFrame(var_data, columns=[var_name], index=index)
 
     return df
-
-
-def list_entities(instance, entity_type):
-    """ Return list of sets, params, variables, constraints or objectives
-
-    Args:
-        instance: a Pyomo ConcreteModel object
-        entity_type: "set", "par", "var", "con" or "obj"
-
-    Returns:
-        DataFrame of entities
-
-    Example:
-        >>> data = read_excel('mimo-example.xlsx')
-        >>> model = create_model(data, range(1,25))
-        >>> list_entities(model, 'obj')  #doctest: +NORMALIZE_WHITESPACE
-                                         Description Domain
-        Name
-        obj   minimize(cost = sum of all cost types)     []
-
-    """
-
-    # helper function to discern entities by type
-    def filter_by_type(entity, entity_type):
-        if entity_type == 'set':
-            return isinstance(entity, pyomo.Set) and not entity.virtual
-        elif entity_type == 'par':
-            return isinstance(entity, pyomo.Param)
-        elif entity_type == 'var':
-            return isinstance(entity, pyomo.Var)
-        elif entity_type == 'con':
-            return isinstance(entity, pyomo.Constraint)
-        elif entity_type == 'obj':
-            return isinstance(entity, pyomo.Objective)
-        else:
-            raise ValueError("Unknown entity_type '{}'".format(entity_type))
-
-    # iterate through all model components and keep only
-    iter_entities = instance.__dict__.items()
-    entities = sorted(
-        (name, entity.doc, _get_onset_names(entity))
-        for (name, entity) in iter_entities
-        if filter_by_type(entity, entity_type))
-
-    # if something was found, wrap tuples in DataFrame, otherwise return empty
-    if entities:
-        entities = pd.DataFrame(entities,
-                                columns=['Name', 'Description', 'Domain'])
-        entities.set_index('Name', inplace=True)
-    else:
-        entities = pd.DataFrame()
-    return entities
-
-
-def _get_onset_names(entity):
-    """ Return a list of domain set names for a given model entity
-    
-    Args:
-        entity: a member entity (i.e. a Set, Param, Var, Objective, Constraint)
-                of a Pyomo ConcreteModel object
-                
-    Returns:
-        list of domain set names for that entity
-        
-    Example:
-        >>> data = read_excel('mimo-example.xlsx')
-        >>> model = create_model(data, range(1,25))
-        >>> _get_onset_names(model.e_co_stock)
-        ['t', 'sit', 'com', 'com_type']
-    """
-    # get column titles for entities from domain set names
-    labels = []
-
-    if isinstance(entity, pyomo.Set):
-        if entity.dimen > 1:
-            # N-dimensional set tuples, possibly with nested set tuples within
-            if entity.domain:
-                domains = entity.domain.set_tuple
-            else:
-                domains = entity.set_tuple
-
-            for domain_set in domains:
-                labels.extend(_get_onset_names(domain_set))
-
-        elif entity.dimen == 1:
-            if entity.domain:
-                # 1D subset; add domain name
-                labels.append(entity.domain.name)
-            else:
-                # unrestricted set; add entity name
-                labels.append(entity.name)
-        else:
-            # no domain, so no labels needed
-            pass
-
-    elif isinstance(entity, (pyomo.Param, pyomo.Var, pyomo.Constraint,
-                    pyomo.Objective)):
-        if entity.dim() > 0 and entity._index:
-            labels = _get_onset_names(entity._index)
-        else:
-            # zero dimensions, so no onset labels
-            pass
-
-    else:
-        raise ValueError("Unknown entity type!")
-
-    return labels
-
