@@ -38,7 +38,7 @@ x_df = dhmin.extract_variable_values(prob, 'x')
 
 # join optimal capacities with edge for geometry
 edge_w_caps = edge.join(Pmax_df)
-edge_w_caps = edge.join(x_df)
+edge_w_caps = edge_w_caps.join(x_df)
 
 # Save edge with joined capacities to shapefile
 edge_w_caps.to_file('shp/mnl/edge_w_caps.shp')
