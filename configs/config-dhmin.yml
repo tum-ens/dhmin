@@ -10,7 +10,7 @@
 #   connection parameters (user, password, db, host, exposed_port, epsg)
 #
 dhmin:
-    config-infdb: "config-infdb.yml" # only filename - change path in ".env" file "CONFIG_INFDB_PATH"
+    # config-infdb: "config-infdb.yml" # only filename - change path in ".env" file "CONFIG_INFDB_PATH"
     logging:
         path: "dhmin.log"
         level: "INFO" # ERROR, WARNING, INFO, DEBUG
@@ -24,4 +24,6 @@ dhmin:
             epsg: None
     data:
         input_schema: basedata
+        input_vertex_table: nodes_per_junction
+        input_edge_table: ways_per_junction
         output_schema: dhmin   # needs to be snake_case

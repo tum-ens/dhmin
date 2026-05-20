@@ -7,6 +7,8 @@ dependencies = [
     "geopandas",
     "pyomo",
     "pandas",
+    "gurobipy",
+    "highspy",
     # Add your packages here
 ]
 

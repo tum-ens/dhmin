@@ -17,7 +17,10 @@
 
 ## Overview
 
-[Provide a brief description of what your tool does and its purpose within the infDB ecosystem. Explain the problem it solves or the functionality it adds.]
+  * dhmin is a mixed integer linear programming model for single-commodity energy infrastructure networks systems with a focus on high spatial resolution.
+  * It finds the minimum cost/maximum revenue tradeoff for the size of this network.
+  * Time is represented by a (small) set of weighted time steps that represent peak (short duration) or typical (long duration) loads, allowing to basically provide a discretized annual load duration curve.
+  * Spatial data is prepared using package *Geopandas*, which supports a wide range of storage formats. By default, ESRI shapefiles are used for storing the street network and edges, together with all location dependent parameters (length and peak demand for edges, capacity and costs for vertices). The other technical and cost parameters are provided as a plain `dict`.
 
 **Use Cases:**
 - [Use case 1]
@@ -37,7 +40,7 @@ Before using this tool, ensure you have:
 
 - infDB instance running (see [infDB documentation](https://infdb.readthedocs.io/))
 - Docker and Docker Compose installed
-- [Any other specific requirements]
+- solver installed (e.g., GLPK, CBC, CPLEX, Gurobi) and accessible to Pyomo
 
 ## Installation
 
@@ -211,16 +214,30 @@ This tool is licensed under the **MIT License** (MIT).
 See [LICENSE](LICENSE) for rights and obligations.  
 See the *Cite this repository* function or [CITATION.cff](CITATION.cff) for citation.
 
-Copyright: [Your Institution/Organization] | [MIT](LICENSE)
+Copyright (C) 2013-2016  Johannes Dorfner
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>
 
 ## Contact
 
-[Your Name]  
-[Your Position/Role]  
-[Your Institution]  
-Email: [your.email@domain.com]  
-[Link to your profile or website]
+Patrick Buchenberg
+
+Chair of Renewable and Sustainable Energy System
+Technical University of Munich (TUM) 
+Email: patrick.buchenberg@tum.de
+[https://www.epe.ed.tum.de/ens/staff/ensteam/patrick-buchenberg/](https://www.epe.ed.tum.de/ens/staff/ensteam/patrick-buchenberg/)
 
 ---
 
-**Part of the infDB ecosystem**: [https://infdb.readthedocs.io/](https://infdb.readthedocs.io/)
+**Part of the InfDB ecosystem**: [https://infdb.readthedocs.io/](https://infdb.readthedocs.io/)
