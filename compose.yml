@@ -12,9 +12,11 @@ services:
             - ../../src/infdb_package:/workspaces/infdb_package
             # - /workspaces/dhmin/.venv # Exclude .venv from volume mount
             - .vscode:/workspaces/.vscode:ro
+            - ${HOME}/gurobi.lic:/opt/gurobi/gurobi.lic:ro
         extra_hosts:
             - "host.docker.internal:host-gateway"
         env_file:
             - .env
         environment:
             - UV_LINK_MODE=copy
+            - GRB_LICENSE_FILE=/opt/gurobi/gurobi.lic
