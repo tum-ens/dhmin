@@ -7,7 +7,7 @@ are to be used among scenarios.
 """
 import matplotlib.pyplot as plt
 import pandas as pd
-import dhmin
+import tools.dhmin.src.dhmin as dhmin
 
 def plot_flows_min(model):
     """ Plot power flows for minimal example.

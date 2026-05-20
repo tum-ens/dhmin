@@ -1,5 +1,5 @@
-import dhmin
-import dhmintools
+import tools.dhmin.src.dhmin as dhmin
+import tools.dhmin.src.dhmintools as dhmintools
 import pandas as pd
 import pyomo.environ
 from pyomo.opt.base import SolverFactory

@@ -1,0 +1,20 @@
+services:
+    dhmin:
+        profiles:
+            - dhmin
+        image: infdb/dhmin:latest
+        build:
+            context: .
+            dockerfile: Dockerfile
+        volumes:
+            # - ./configs:/workspaces/dhmin/configs:ro  # for production
+            - .:/workspaces/dhmin # for development only
+            - ../../src/infdb_package:/workspaces/infdb_package
+            # - /workspaces/dhmin/.venv # Exclude .venv from volume mount
+            - .vscode:/workspaces/.vscode:ro
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+        env_file:
+            - .env
+        environment:
+            - UV_LINK_MODE=copy

@@ -1,0 +1,27 @@
+# Configuration file for dhmin
+#
+# This configuration file contains tool-specific settings and database connection parameters.
+#
+# Database Connection Parameters:
+# - Parameters set to 'None' will be automatically replaced with values from the central
+#   configuration file specified in 'config-infdb' (config-infdb.yml by default)
+# - This approach allows you to run locally using centralized database settings
+# - To connect to a remote infdb instance, replace 'None' values with your specific
+#   connection parameters (user, password, db, host, exposed_port, epsg)
+#
+dhmin:
+    config-infdb: "config-infdb.yml" # only filename - change path in ".env" file "CONFIG_INFDB_PATH"
+    logging:
+        path: "dhmin.log"
+        level: "INFO" # ERROR, WARNING, INFO, DEBUG
+    hosts:
+        postgres:
+            user: None
+            password: None
+            db: None
+            host: None
+            exposed_port: None
+            epsg: None
+    data:
+        input_schema: basedata
+        output_schema: dhmin   # needs to be snake_case

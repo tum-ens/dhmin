@@ -1,0 +1,14 @@
+[project]
+name = "dhmin"
+version = "1"
+requires-python = "==3.12.*"
+dependencies = [
+    "infdb",
+    "geopandas",
+    "pyomo",
+    "pandas",
+    # Add your packages here
+]
+
+[tool.uv.sources]
+infdb = { path = "/workspaces/infdb_package", editable = true }
