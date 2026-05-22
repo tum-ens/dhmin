@@ -6,7 +6,7 @@ Handles InfDB initialization, database connection, logging, and demo execution.
 # Import packages
 import os
 from infdb import InfDB
-from src import rundhsql, demo
+from src import rundhsql, demo, graph
 
 
 def main():
@@ -16,7 +16,7 @@ def main():
     """
 
     # Initialize InfDB handler
-    infdb = InfDB(tool_name="dhmin", config_path="../configs/config-dhmin.yml")
+    infdb = InfDB(tool_name="dhmin", config_path="configs/config-dhmin.yml")
     ags = infdb.get_env_variable("AGS")
 
     # Start message
@@ -26,13 +26,7 @@ def main():
 
     try:
         # ===========================================================
-        # Start your added python code in folder "src"
-        # ===========================================================
-        log.info("Running dhmin ...")
-        rundhsql.run_dhmin(infdb)
-
-        # ===========================================================
-        # Start your added sql scripts in folder "sql"
+        # Run sql scripts to prepare data for dhmin
         # ===========================================================
         log.info("Running SQL scripts ...")
         format_params = {
@@ -41,6 +35,17 @@ def main():
         }
         SQL_DIR = os.path.join("sql")  # add subfolders here if needed ("sql/subfolder")
         infdb.connect().execute_sql_files(SQL_DIR, format_params=format_params)
+
+        # ===========================================================
+        # Generate graph topology for dhmin 
+        # ===========================================================
+        graph.build_pgr_network_topology(ags)
+
+        # ===========================================================
+        # Run dhmin 
+        # ===========================================================
+        log.info("Running dhmin ...")
+        rundhsql.run_dhmin(infdb)
 
         infdb.stop_logger()
 
