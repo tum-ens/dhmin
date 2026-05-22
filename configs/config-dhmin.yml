@@ -23,7 +23,8 @@ dhmin:
             exposed_port: None
             epsg: None
     data:
-        input_schema: basedata
-        input_vertex_table: nodes_per_junction
-        input_edge_table: ways_per_junction
+        input_schema: linear_heat_density
+        input_table: linear_heat_density
+        output_vertex_table: nodes_per_junction
+        output_edge_table: ways_per_junction
         output_schema: dhmin   # needs to be snake_case
