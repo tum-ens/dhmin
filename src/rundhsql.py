@@ -3,6 +3,8 @@ import geopandas as gpd
 from pyomo.opt.base import SolverFactory
 import pyomo.environ as pe
 
+from . import dhmin
+
 # config
 params = {'r_heat':0.07} # only specify changed values
 timesteps = [(1600,.8),(1040,.5)] # list of (duration [hours], scaling_factor) tuples
@@ -26,11 +28,13 @@ def run_dhmin(infdb):
     input_vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "input_vertex_table"])
     sql = f"SELECT * FROM {input_schema}.{input_vertex_table} WHERE AGS = '{ags}'"
     vertex = gpd.read_postgis(sql, engine)
+    # vertex = gpd.read_file("data/vertices.shp")  # for testing without database
     log.debug(vertex.head())
     
     input_edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "input_edge_table"])
     sql = f"SELECT * FROM {input_schema}.{input_edge_table} WHERE AGS = '{ags}'"
     edge = gpd.read_postgis(sql, engine)
+    # edge = gpd.read_file("data/edges.shp")  # for testing without database
     log.debug(edge.head())
 
     # set indices to agree with Excel format
