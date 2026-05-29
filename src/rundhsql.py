@@ -1,4 +1,4 @@
-import tools.dhmin.src.dhmin as dhmin
+from . import dhmin
 import geopandas as gpd
 from pyomo.opt.base import SolverFactory
 import pyomo.environ as pe
