@@ -34,12 +34,14 @@ def main():
             "output_schema": infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"]),
         }
         SQL_DIR = os.path.join("sql")  # add subfolders here if needed ("sql/subfolder")
-        infdb.connect().execute_sql_files(SQL_DIR, format_params=format_params)
+        with infdb.connect() as conn:
+            conn.execute_sql_files(SQL_DIR, format_params=format_params)
+
 
         # ===========================================================
         # Generate graph topology for dhmin 
         # ===========================================================
-        graph.build_pgr_network_topology(ags)
+        graph.build_pgr_network_topology(infdb, ags)
 
         # ===========================================================
         # Run dhmin 
