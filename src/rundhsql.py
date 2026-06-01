@@ -1,4 +1,4 @@
-import tools.dhmin.src.dhmin as dhmin
+from . import dhmin
 import geopandas as gpd
 from pyomo.opt.base import SolverFactory
 import pyomo.environ as pe
@@ -20,16 +20,17 @@ def run_dhmin(infdb):
     # Get input schema from config
     input_schema = infdb.get_config_value([infdb.get_toolname(), "data", "input_schema"])
     output_schema = infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"])
-    ags = "09780139" # Sonthofen  # infdb.get_env_variable("AGS")
+    # ags = "09780139" # Sonthofen
+    ags = infdb.get_env_variable("AGS")
 
     # read vertices and edges from shapefiles
-    input_vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "input_vertex_table"])
-    sql = f"SELECT * FROM {input_schema}.{input_vertex_table} WHERE AGS = '{ags}'"
+    input_vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
+    sql = f"SELECT * FROM {output_schema}.{input_vertex_table} WHERE AGS = '{ags}'"
     vertex = gpd.read_postgis(sql, engine)
     log.debug(vertex.head())
-    
-    input_edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "input_edge_table"])
-    sql = f"SELECT * FROM {input_schema}.{input_edge_table} WHERE AGS = '{ags}'"
+
+    input_edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
+    sql = f"SELECT * FROM {output_schema}.{input_edge_table} WHERE AGS = '{ags}'"
     edge = gpd.read_postgis(sql, engine)
     log.debug(edge.head())
 

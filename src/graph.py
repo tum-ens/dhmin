@@ -1,7 +1,7 @@
 
 # NOTE: Intermediate implementation; will be moved to dhmintools.py.
 
-def build_pgr_network_topology(self, ags: int) -> None:
+def build_pgr_network_topology(infdb, ags: int) -> None:
     """Builds the pgRouting-compatible network topology from the updated `ways_tem` table.
 
     Adopted from pylovo:
@@ -14,59 +14,73 @@ def build_pgr_network_topology(self, ags: int) -> None:
 
     This replaces the deprecated pgr_createTopology() function.
     """
-    edge_table = f"ways_tem_{ags}"
-    vertices_table = f"{edge_table}_vertices_pgr"
+
+    input_schema = infdb.get_config_value([infdb.get_toolname(), "data", "input_schema"])
+    input_table = infdb.get_config_value([infdb.get_toolname(), "data", "input_table"])
+    output_schema = infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"])
+    edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
+    vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
+    ags = infdb.get_env_variable("AGS")
 
     # Ensure source and target columns exist on the edge table
     # (required before pgr_extractVertices can work)
-    self.cur.execute(f"""
-        ALTER TABLE {edge_table} ADD COLUMN IF NOT EXISTS source integer;
-        ALTER TABLE {edge_table} ADD COLUMN IF NOT EXISTS target integer;
-    """)
+    # cur.execute_query(f"""
+    #     ALTER TABLE {edge_table} ADD COLUMN IF NOT EXISTS source integer;
+    #     ALTER TABLE {edge_table} ADD COLUMN IF NOT EXISTS target integer;
+    # """)
 
-    # Drop existing vertices table if it exists
-    self.cur.execute(f"DROP TABLE IF EXISTS {vertices_table} CASCADE;")
+    with infdb.connect() as conn:
+        # Drop existing tables table if they exist
+        conn.execute_query(f"DROP TABLE IF EXISTS {output_schema}.{edge_table} CASCADE;")
+        conn.execute_query(f"DROP TABLE IF EXISTS {output_schema}.{vertex_table} CASCADE;")
 
-    # Step 1: Create the vertices table using pgr_extractVertices
-    self.cur.execute(f"""
-        CREATE TABLE {vertices_table} AS
-        SELECT id, geom
-        FROM pgr_extractVertices('SELECT way_id AS id, geom FROM {edge_table} ORDER BY way_id');
-    """)
+        # Step 0: Create vertex table from linear_heat_density
+        conn.execute_query(f"""
+            CREATE TABLE {output_schema}.{edge_table} AS
+            SELECT row_number() OVER () as id, gemeindeschluessel as ags, geom, NULL as source, NULL as target
+            FROM {input_schema}.{input_table};
+        """)
 
-    # Add primary key for performance
-    self.cur.execute(f"""
-        ALTER TABLE {vertices_table} ADD PRIMARY KEY (id);
-    """)
+        # Step 1: Create the vertices table using pgr_extractVertices
+        conn.execute_query(f"""
+            CREATE TABLE {output_schema}.{vertex_table} AS
+            SELECT id, '{ags}' as ags, geom
+            FROM pgr_extractVertices('SELECT id, geom FROM {output_schema}.{edge_table} ORDER BY id');
+        """)
 
-    # Create spatial index on vertices for faster lookups
-    self.cur.execute(f"""
-        CREATE INDEX {vertices_table}_geom_idx ON {vertices_table} USING GIST (geom);
-    """)
+        # Add primary key for performance
+        conn.execute_query(f"""
+            ALTER TABLE {output_schema}.{vertex_table} ADD PRIMARY KEY (id);
+        """)
 
-    # Step 2: Update source nodes - link start of each edge to matching vertex
-    self.cur.execute(f"""
-        UPDATE {edge_table} AS e
-        SET source = v.id
-        FROM {vertices_table} AS v
-        WHERE ST_StartPoint(e.geom) = v.geom;
-    """)
+        # Create spatial index on vertices for faster lookups
+        conn.execute_query(f"""
+            CREATE INDEX {vertex_table}_geom_idx ON {output_schema}.{vertex_table} USING GIST (geom);
+        """)
 
-    # Step 3: Update target nodes - link end of each edge to matching vertex
-    self.cur.execute(f"""
-        UPDATE {edge_table} AS e
-        SET target = v.id
-        FROM {vertices_table} AS v
-        WHERE ST_EndPoint(e.geom) = v.geom;
-    """)
+        # Step 2: Update source nodes - link start of each edge to matching vertex
+        conn.execute_query(f"""
+            UPDATE {output_schema}.{edge_table} AS e
+            SET source = v.id
+            FROM {output_schema}.{vertex_table} AS v
+            WHERE ST_StartPoint(e.geom) = v.geom;
+        """)
 
-    # Create indexes on source and target for routing performance
-    self.cur.execute(f"""
-        CREATE INDEX IF NOT EXISTS {edge_table}_source_idx ON {edge_table} (source);
-        CREATE INDEX IF NOT EXISTS {edge_table}_target_idx ON {edge_table} (target);
-    """)
+        # Step 3: Update target nodes - link end of each edge to matching vertex
+        conn.execute_query(f"""
+            UPDATE {output_schema}.{edge_table} AS e
+            SET target = v.id
+            FROM {output_schema}.{vertex_table} AS v
+            WHERE ST_EndPoint(e.geom) = v.geom;
+        """)
 
-    # Expose vertices table through a session-local view for easier downstream queries
-    self.cur.execute(
-        f"CREATE TEMP VIEW ways_tem_vertices_pgr AS SELECT * FROM {vertices_table}"
-    )
+        # Create indexes on source and target for routing performance
+        conn.execute_query(f"""
+            CREATE INDEX IF NOT EXISTS {edge_table}_source_idx ON {output_schema}.{edge_table} (source);
+            CREATE INDEX IF NOT EXISTS {edge_table}_target_idx ON {output_schema}.{edge_table} (target);
+        """)
+
+        # Expose vertices table through a session-local view for easier downstream queries
+        conn.execute_query(
+            f"CREATE TEMP VIEW ways_tem_vertices_pgr AS SELECT * FROM {output_schema}.{vertex_table}"
+        )
