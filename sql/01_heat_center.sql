@@ -22,11 +22,12 @@ Output:
 WITH weighted_coords AS (
     -- 1. Mathematically calculate the weighted X and Y coordinates
     SELECT 
-        SUM(ST_X(ST_Centroid(geom)) * heat_demand) / NULLIF(SUM(heat_demand), 0) AS w_x,
-        SUM(ST_Y(ST_Centroid(geom)) * heat_demand) / NULLIF(SUM(heat_demand), 0) AS w_y,
+        SUM(ST_X(ST_Centroid(geom)) * total_heat_demand) / NULLIF(SUM(total_heat_demand), 0) AS w_x,
+        SUM(ST_Y(ST_Centroid(geom)) * total_heat_demand) / NULLIF(SUM(total_heat_demand), 0) AS w_y,
         MAX(ST_SRID(geom)) AS srid -- Dynamically grab the coordinate system
-    FROM streets
-    WHERE heat_demand > 0 -- Optional: Ignore zero-demand streets to speed up aggregation
+    -- TODO: fix whatever this is and use env vars for it = or maybe the format_params from main.py???
+    FROM linear_heat_density.linear_heat_density
+    WHERE total_heat_demand > 0 -- Optional: Ignore zero-demand streets to speed up aggregation
 ),
 weighted_center AS (
     -- 2. Reconstruct a single PostGIS point from the weighted coordinates
@@ -36,11 +37,11 @@ weighted_center AS (
 )
 -- 3. Use the GiST index (KNN operator <->) to find the closest physical street edge
 SELECT 
-    s.id,
-    s.heat_demand,
+    s.street_id,
+    s.total_heat_demand,
     s.geom,
     ST_Distance(s.geom, c.center_point) AS distance_to_center
-FROM streets s
+FROM linear_heat_density.linear_heat_density s
 CROSS JOIN weighted_center c
 ORDER BY s.geom <-> c.center_point
 LIMIT 1;
