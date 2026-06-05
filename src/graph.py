@@ -37,14 +37,14 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         # Step 0: Create vertex table from linear_heat_density
         conn.execute_query(f"""
             CREATE TABLE {output_schema}.{edge_table} AS
-            SELECT row_number() OVER () as id, gemeindeschluessel as ags, geom, NULL as source, NULL as target
+            SELECT row_number() OVER () as id, {ags} as ags, geom, NULL as source, NULL as target, NULL as x1, NULL as x2, NULL as y1, NULL as y2
             FROM {input_schema}.{input_table};
         """)
 
         # Step 1: Create the vertices table using pgr_extractVertices
         conn.execute_query(f"""
             CREATE TABLE {output_schema}.{vertex_table} AS
-            SELECT id, '{ags}' as ags, geom
+            SELECT id, '{ags}' as ags, geom, in_edges, out_edges, x, y
             FROM pgr_extractVertices('SELECT id, geom FROM {output_schema}.{edge_table} ORDER BY id');
         """)
 
@@ -60,18 +60,26 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
 
         # Step 2: Update source nodes - link start of each edge to matching vertex
         conn.execute_query(f"""
-            UPDATE {output_schema}.{edge_table} AS e
-            SET source = v.id
-            FROM {output_schema}.{vertex_table} AS v
-            WHERE ST_StartPoint(e.geom) = v.geom;
+            WITH
+            out_going AS (
+                SELECT id AS vid, unnest(out_edges) AS eid, x, y
+                FROM {output_schema}.{vertex_table}
+            )
+            UPDATE {output_schema}.{edge_table}
+            SET source = vid, x1 = x, y1 = y
+            FROM out_going WHERE id = eid;
         """)
 
         # Step 3: Update target nodes - link end of each edge to matching vertex
         conn.execute_query(f"""
-            UPDATE {output_schema}.{edge_table} AS e
-            SET target = v.id
-            FROM {output_schema}.{vertex_table} AS v
-            WHERE ST_EndPoint(e.geom) = v.geom;
+            WITH
+                in_coming AS (
+                SELECT id AS vid, unnest(in_edges) AS eid, x, y
+            FROM {output_schema}.{vertex_table}
+            )
+            UPDATE {output_schema}.{edge_table}
+            SET target = vid, x2 = x, y2 = y
+            FROM in_coming WHERE id = eid;
         """)
 
         # Create indexes on source and target for routing performance
