@@ -22,9 +22,36 @@ dhmin:
             host: None
             exposed_port: None
             epsg: None
+    tech_parameters:
+        c_fix: 600 # (€/m) fixed pipe investment
+        c_var: 0.015 # (€/kW/m) variable pipe investment
+        c_om: 5 # (€/m) operation & maintenance
+        c_heat: 0.09
+        r_heat: 0.15 # (€/kWh) retail price for heat
+
+        # cannot compute anf(x, y) in yaml directly
+        annuity_n: 40
+        annuity_i: 0.06
+
+        # X.0e-X is neccessary because pythons yaml.safeload() will load it as string otherwise
+        thermal_loss_fix: 20.0e-3 # (kW/m) fixed thermal losses
+        thermal_loss_var: 1.0e-7 # (kW/kW/m) variable thermal losses
+
+        concurrence: 1 # (%) concurrence effect
+
+        edge:
+            cnct_quota: 1
+            peak_factor: 0.05
+            pipe_exists: 0
+        vertex:
+            cost_heat: 0
+            # capacity: 999999999999
+
+
     data:
         input_schema: linear_heat_density
         input_table: linear_heat_density
         output_schema: dhmin   # needs to be snake_case
+        output_table: dhmin
         edge_table: edges
         vertex_table: nodes

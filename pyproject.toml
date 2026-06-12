@@ -3,13 +3,14 @@ name = "dhmin"
 version = "1"
 requires-python = "==3.12.*"
 dependencies = [
-    "infdb",
+    "pyinfdb",
     "geopandas",
     "pyomo",
     "pandas",
     "gurobipy",
     "highspy",
     # Add your packages here
+    "geoalchemy2",
 ]
 
 [tool.uv.sources]

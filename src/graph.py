@@ -37,9 +37,18 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         # Step 0: Create vertex table from linear_heat_density
         conn.execute_query(f"""
             CREATE TABLE {output_schema}.{edge_table} AS
-            SELECT row_number() OVER () as id, {ags} as ags, geom, NULL as source, NULL as target, NULL as x1, NULL as x2, NULL as y1, NULL as y2
+            SELECT
+                row_number() OVER () as id,
+                {ags} as ags, total_heat_demand, street_length, geom,
+                CAST(NULL as INTEGER) as source,
+                CAST(NULL as INTEGER) as target,
+                CAST(NULL as FLOAT) as x1,
+                CAST(NULL as FLOAT) as x2,
+                CAST(NULL as FLOAT) as y1,
+                CAST(NULL as FLOAT) as y2
             FROM {input_schema}.{input_table};
         """)
+
 
         # Step 1: Create the vertices table using pgr_extractVertices
         conn.execute_query(f"""
@@ -82,10 +91,26 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
             FROM in_coming WHERE id = eid;
         """)
 
+
         # Create indexes on source and target for routing performance
         conn.execute_query(f"""
             CREATE INDEX IF NOT EXISTS {edge_table}_source_idx ON {output_schema}.{edge_table} (source);
             CREATE INDEX IF NOT EXISTS {edge_table}_target_idx ON {output_schema}.{edge_table} (target);
+        """)
+
+        # Temporary Fix: Remove duplicate routes between Nodes
+        conn.execute_query(f"""
+            DELETE FROM {output_schema}.{edge_table} e1
+            USING {output_schema}.{edge_table} e2
+            WHERE
+                 (
+                    (e1.source = e2.source 
+                    AND e1.target = e2.target)
+                 OR
+                    (e1.source = e2.target
+                    AND e1.target = e2.source)
+                 )
+                AND e1.id > e2.id;
         """)
 
         # Expose vertices table through a session-local view for easier downstream queries

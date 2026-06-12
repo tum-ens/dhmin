@@ -2,6 +2,7 @@ from . import dhmin
 import geopandas as gpd
 from pyomo.opt.base import SolverFactory
 import pyomo.environ as pe
+import geoalchemy2
 
 from . import dhmin
 
@@ -26,28 +27,28 @@ def run_dhmin(infdb):
     ags = infdb.get_env_variable("AGS")
 
     # read vertices and edges from shapefiles
-    input_vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
-    sql = f"SELECT * FROM {output_schema}.{input_vertex_table} WHERE AGS = '{ags}'"
+    vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
+    sql = f"SELECT * FROM {output_schema}.{vertex_table} WHERE AGS = '{ags}'"
     vertex = gpd.read_postgis(sql, engine)
     # vertex = gpd.read_file("shp/mnl/vertices.shp")  # for testing without database
     log.debug(vertex.head())
 
-    input_edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
-    sql = f"SELECT * FROM {output_schema}.{input_edge_table} WHERE AGS = '{ags}'"
+    edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
+    sql = f"SELECT * FROM {output_schema}.{edge_table} WHERE AGS = '{ags}'"
     edge = gpd.read_postgis(sql, engine)
     # edge = gpd.read_file("shp/mnl/edges.shp")  # for testing without database
     log.debug(edge.head())
 
     # set indices to agree with Excel format
-    edge.set_index(['Vertex1', 'Vertex2'], inplace = True)
-    vertex.set_index("Vertex", inplace=True)
+    edge.set_index(['source', 'target'], inplace = True)
+    vertex.set_index("id", inplace=True)
 
     # at this point, rundh.py, rundhshp.py and rundhsql.py work identically!
     # dhmin.create_model must not rely on vertex/edge DataFrames to contain any
     # geometry information
 
     # get model
-    prob = dhmin.create_model(vertex, edge, params, timesteps)
+    prob = dhmin.create_model(infdb, vertex, edge, params, timesteps)
     
     # create solver instance
     solver = SolverFactory('appsi_highs')   # gurobi
@@ -63,11 +64,16 @@ def run_dhmin(infdb):
     Pmax_df = dhmin.extract_variable_values(prob, 'Pmax')
     x_df = dhmin.extract_variable_values(prob, 'x')
 
+    log.error(type(Pmax_df))
+
     # join optimal capacities with edge for geometry
     edge_w_caps = edge.join(Pmax_df)
     edge_w_caps = edge_w_caps.join(x_df)
 
-    result_df = edge_w_caps[["Pmax", "x"]]
+    result_df = edge_w_caps[["Pmax", "x", "geom"]]
     
+    log.error(edge_w_caps)
+    log.error(type(edge_w_caps))
+    log.error(type(result_df))
     # Save edge with joined capacities to PostGIS
     result_df.to_postgis("edge_results", engine, schema=output_schema, if_exists="replace")
