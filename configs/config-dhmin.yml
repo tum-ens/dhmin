@@ -24,9 +24,9 @@ dhmin:
             epsg: None
     tech_parameters:
         c_fix: 6 # (€/m) fixed pipe investment
-        c_var: 0.015 # (€/kW/m) variable pipe investment
-        c_om: 5 # (€/m) operation & maintenance
-        c_heat: 0.09
+        c_var: 0.00015 # (€/kW/m) variable pipe investment
+        c_om: 0.05 # (€/m) operation & maintenance
+        c_heat: 0.0009
         # r_heat: 0.15 # (€/kWh) retail price for heat
         r_heat: 10 # (€/kWh) retail price for heat
 
@@ -46,7 +46,7 @@ dhmin:
             cap_max: 9999999
             must_build: 0
         vertex:
-            cost_heat: 0.01
+            cost_heat: 1
             cap_source: 9999999
 
 
