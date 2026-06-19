@@ -35,7 +35,6 @@ def run_dhmin(infdb):
     vertex = gpd.read_postgis(sql, engine)
     vertex.rename(inplace=True, columns={"id": "Vertex"})
     # vertex = gpd.read_file("shp/mnl/vertex.shp")  # for testing without database
-    # vertex.rename(inplace=True, columns={"Vertex": "id"})
 
     edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
     sql = f"SELECT * FROM {output_schema}.{edge_table} WHERE AGS = '{ags}'"
@@ -48,9 +47,6 @@ def run_dhmin(infdb):
     # edge = gpd.read_file("shp/mnl/edge.shp")  # for testing without database
     # edge.rename(inplace=True, columns={
     #     "demand": "total_heat_demand",
-    #     "Vertex1": "source",
-    #     "Vertex2": "target",
-    #     "length": "street_length",
     # })
     # edge.rename_geometry("geom", inplace=True)
 
@@ -79,7 +75,7 @@ def run_dhmin(infdb):
     # solver = SolverFactory('gurobi')   # gurobi
     
     # solver interface (GLPK)
-    result = solver.solve(prob, timelimit=30, tee=True)
+    result = solver.solve(prob, timelimit=66660, tee=True)
     #prob.solutions.load_from(result)
 
     # use special-purpose function to plot power flows (works unchanged!)

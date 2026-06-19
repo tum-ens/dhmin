@@ -55,7 +55,7 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
                 CAST(NULL as FLOAT) as y1,
                 CAST(NULL as FLOAT) as x2,
                 CAST(NULL as FLOAT) as y2
-            FROM {input_schema}.{input_table} LIMIT 100;
+            FROM {input_schema}.{input_table};
         """)
 
 
@@ -63,7 +63,7 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         conn.execute_query(f"""
             CREATE TABLE {output_schema}.{vertex_table} AS
             SELECT id, '{ags}' as ags, 0 as init, 0 as capacity,
-            {tech_parameters["vertex"]["cost_heat"]} as cost_heat,
+            0 as cost_heat,
             geom, in_edges, out_edges, x, y
             FROM pgr_extractVertices('SELECT id, geom FROM {output_schema}.{edge_table} ORDER BY id');
         """)
@@ -139,7 +139,7 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
             SELECT 
                 999999,                -- Assuming 0 is the hardcoded ID for your center point
                 '{ags}',            -- Your Python variable interpolation
-                1,                -- Hardcoded flag
+                1,                -- init
                 {tech_parameters["vertex"]["cap_source"]},
                 {tech_parameters["vertex"]["cost_heat"]},
                 c.center_point, 
