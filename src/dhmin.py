@@ -52,6 +52,7 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     are to be respected.
 
     """
+    log = infdb.get_logger()
     m = pyomo.ConcreteModel()
     m.name = 'DHMIN'
     
@@ -93,8 +94,8 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
         ]
     
     # derive subset of source vertices, i.e. those with column 'init' set to 1
-    # source_vertex = vertex[vertex.init == 1].index
-    source_vertex = vertex.index
+    source_vertex = vertex[vertex.init == 1].index
+    # source_vertex = vertex.index
 
     # timestep preparation
     if timesteps:
@@ -135,13 +136,15 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     
     # derive delta and eta from edge attributes
     m.delta = pyomo.Param(m.edge, initialize=dict(
-                    edges['total_heat_demand'] * tech_parameters["edge"]["peak_factor"]
+                    edges['peak']
                         * tech_parameters["edge"]['cnct_quota']
                         * tech_parameters['concurrence']
+                    # + edges['length']
                     + edges['street_length']
                         * tech_parameters['thermal_loss_fix']
                     ))
     m.eta = pyomo.Param(m.edge, initialize=dict(
+                #   1 - (edges['length']
                   1 - (edges['street_length']
                        * tech_parameters['thermal_loss_var'])
                   ))
@@ -153,10 +156,12 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     # pipes (EUR/a)
     m.k_fix = pyomo.Param(m.edge, initialize=dict(
                     edges['street_length']
+                    # edges['length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_fix'] 
                         * tech_parameters['annuity']
                         * (1 - tech_parameters["edge"]['pipe_exists'])
+                    # + edges['length']
                     + edges['street_length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_om']
@@ -164,6 +169,7 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     
     # k_var: power-dependent pipe investment costs (EUR/kW/a)
     m.k_var = pyomo.Param(m.edge, initialize=dict(
+                    # edges['length']
                     edges['street_length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_var'] 
@@ -182,7 +188,7 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     # r_heat: revenue for heat delivery (EUR/h)
     #
     m.r_heat = pyomo.Param(m.edge, initialize=dict(
-                    edges['total_heat_demand'] * tech_parameters["edge"]["peak_factor"]
+                    edges['peak']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters["edge"]['cnct_quota']
                         * tech_parameters['r_heat']

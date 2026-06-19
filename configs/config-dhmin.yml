@@ -41,7 +41,6 @@ dhmin:
 
         edge:
             cnct_quota: 1
-            peak_factor: 0.05
             pipe_exists: 0
         vertex:
             cost_heat: 0

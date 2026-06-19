@@ -22,6 +22,10 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
     ags = infdb.get_env_variable("AGS")
 
+    log = infdb.get_logger()
+    log.error(type(ags))
+    log.error(ags)
+
     # Ensure source and target columns exist on the edge table
     # (required before pgr_extractVertices can work)
     # cur.execute_query(f"""
@@ -39,7 +43,8 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
             CREATE TABLE {output_schema}.{edge_table} AS
             SELECT
                 row_number() OVER () as id,
-                {ags} as ags, total_heat_demand, street_length, geom,
+                -- {input_schema}.{input_table}.street_id as id,
+                '{ags}' as ags, total_heat_demand, total_pmax as peak, street_length, geom,
                 CAST(NULL as INTEGER) as source,
                 CAST(NULL as INTEGER) as target,
                 CAST(NULL as FLOAT) as x1,
@@ -53,7 +58,7 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         # Step 1: Create the vertices table using pgr_extractVertices
         conn.execute_query(f"""
             CREATE TABLE {output_schema}.{vertex_table} AS
-            SELECT id, '{ags}' as ags, geom, in_edges, out_edges, x, y
+            SELECT id, '{ags}' as ags, 0 as init, geom, in_edges, out_edges, x, y
             FROM pgr_extractVertices('SELECT id, geom FROM {output_schema}.{edge_table} ORDER BY id');
         """)
 
@@ -91,6 +96,82 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
             FROM in_coming WHERE id = eid;
         """)
 
+        conn.execute_query(f"""
+        WITH weighted_coords AS (
+            -- 1. Mathematically calculate the weighted X and Y coordinates
+            SELECT 
+                SUM(ST_X(ST_Centroid(geom)) * total_heat_demand) / NULLIF(SUM(total_heat_demand), 0) AS w_x,
+                SUM(ST_Y(ST_Centroid(geom)) * total_heat_demand) / NULLIF(SUM(total_heat_demand), 0) AS w_y,
+                MAX(ST_SRID(geom)) AS srid 
+            FROM linear_heat_density.linear_heat_density
+            WHERE total_heat_demand > 0 
+        ),
+        weighted_center AS (
+            -- 2. Reconstruct a single PostGIS point from the weighted coordinates
+            SELECT 
+                ST_SetSRID(ST_MakePoint(w_x, w_y), srid) AS center_point,
+                w_x,
+                w_y
+            FROM weighted_coords
+            WHERE w_x IS NOT NULL 
+        ),
+        closest_node AS (
+            -- 3. Use the GiST index (KNN operator <->) to find the closest physical street edge
+            SELECT 
+                s.id AS closest_node_id,
+                s.geom AS closest_node_geom,
+                ST_Distance(s.geom, c.center_point) AS distance_to_center
+            FROM dhmin.nodes s
+            CROSS JOIN weighted_center c
+            ORDER BY s.geom <-> c.center_point
+            LIMIT 1
+        ),
+        insert_center_node AS (
+            -- 4. Insert the new node using SELECT to grab variables from the CTEs
+            -- TODO: Replace these column names with your actual dhmin.nodes schema
+            INSERT INTO dhmin.nodes (id, ags, init, geom, in_edges, out_edges, x, y)
+            SELECT 
+                999999,                -- Assuming 0 is the hardcoded ID for your center point
+                '{ags}',            -- Your Python variable interpolation
+                1,                -- Hardcoded flag
+                c.center_point, 
+                ARRAY[]::BIGINT[],                     -- Empty array of BIGINTs for in_edges
+                ARRAY[888888]::BIGINT[],   -- Array containing the nearest node ID
+                c.w_x, 
+                c.w_y
+            FROM weighted_center c
+            CROSS JOIN closest_node cn
+            RETURNING id
+        ),
+        insert_edge AS (
+            -- 5. Insert the new edge (wrapped in a CTE so we can chain the UPDATE)
+            INSERT INTO dhmin.edges (
+                id, ags, total_heat_demand, peak, street_length, geom, 
+                source, target, x1, x2, y1, y2
+            )
+            SELECT
+                888888, 
+                '{ags}',
+                0,                                                 
+                0,                                                 
+                cn.distance_to_center,                             
+                ST_MakeLine(c.center_point, cn.closest_node_geom), 
+                999999,                                                 
+                cn.closest_node_id,                                
+                c.w_x,                                             
+                ST_X(cn.closest_node_geom),                        
+                c.w_y,                                             
+                ST_Y(cn.closest_node_geom)                         
+            FROM weighted_center c
+            CROSS JOIN closest_node cn
+            RETURNING ags -- Just returning a dummy value to satisfy the CTE syntax
+        )
+        -- 6. Update the closest node to include the new center node (0) in its in_edges array
+        UPDATE dhmin.nodes n
+        SET in_edges = array_append(n.in_edges, 888888::BIGINT)
+        FROM closest_node cn
+        WHERE n.id = cn.closest_node_id;
+        """)
 
         # Create indexes on source and target for routing performance
         conn.execute_query(f"""
