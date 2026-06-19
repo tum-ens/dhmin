@@ -22,10 +22,6 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
     ags = infdb.get_env_variable("AGS")
 
-    log = infdb.get_logger()
-    log.error(type(ags))
-    log.error(ags)
-
     # Ensure source and target columns exist on the edge table
     # (required before pgr_extractVertices can work)
     # cur.execute_query(f"""
@@ -48,8 +44,8 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
                 CAST(NULL as INTEGER) as source,
                 CAST(NULL as INTEGER) as target,
                 CAST(NULL as FLOAT) as x1,
-                CAST(NULL as FLOAT) as x2,
                 CAST(NULL as FLOAT) as y1,
+                CAST(NULL as FLOAT) as x2,
                 CAST(NULL as FLOAT) as y2
             FROM {input_schema}.{input_table};
         """)
@@ -134,7 +130,7 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
                 999999,                -- Assuming 0 is the hardcoded ID for your center point
                 '{ags}',            -- Your Python variable interpolation
                 1,                -- Hardcoded flag
-                99999999,
+                999999999,
                 c.center_point, 
                 ARRAY[]::BIGINT[],                     -- Empty array of BIGINTs for in_edges
                 ARRAY[888888]::BIGINT[],   -- Array containing the nearest node ID
@@ -148,20 +144,20 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
             -- 5. Insert the new edge (wrapped in a CTE so we can chain the UPDATE)
             INSERT INTO dhmin.edges (
                 id, ags, total_heat_demand, peak, street_length, geom, 
-                source, target, x1, x2, y1, y2
+                source, target, x1, y1, x2, y2
             )
             SELECT
                 888888, 
                 '{ags}',
-                0,                                                 
-                0,                                                 
+                30000,                                                 
+                30000,                                                 
                 cn.distance_to_center,                             
                 ST_MakeLine(c.center_point, cn.closest_node_geom), 
                 999999,                                                 
                 cn.closest_node_id,                                
                 c.w_x,                                             
-                ST_X(cn.closest_node_geom),                        
                 c.w_y,                                             
+                ST_X(cn.closest_node_geom),                        
                 ST_Y(cn.closest_node_geom)                         
             FROM weighted_center c
             CROSS JOIN closest_node cn

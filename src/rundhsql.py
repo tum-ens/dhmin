@@ -26,8 +26,8 @@ def run_dhmin(infdb):
     output_schema = infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"])
     # ags = "09780139" # Sonthofen
     ags = infdb.get_env_variable("AGS")
-    log.error(type(ags))
-    log.error(ags)
+    # log.error(type(ags))
+    # log.error(ags)
 
     # read vertices and edges from shapefiles
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
@@ -50,19 +50,16 @@ def run_dhmin(infdb):
 
     # log.debug(edge.head())
 
-    log.error(edge.columns.values)
-    log.error(vertex.columns.values)
+    # log.error(edge.columns.values)
+    # log.error(vertex.columns.values)
     # log.error(edge.shape)
     # log.error(vertex.shape)
 
-    log.error(vertex['id'].values)
-    log.error(999999 in vertex['id'].values)
 
     # set indices to agree with Excel format
     edge.set_index(['source', 'target'], inplace = True)
     vertex.set_index("id", inplace=True)
 
-    log.error(999999 in vertex.index)
 
     # at this point, rundh.py, rundhshp.py and rundhsql.py work identically!
     # dhmin.create_model must not rely on vertex/edge DataFrames to contain any
@@ -86,8 +83,6 @@ def run_dhmin(infdb):
     Pmax_df = dhmin.extract_variable_values(prob, 'Pmax')
     x_df = dhmin.extract_variable_values(prob, 'x')
 
-    log.error(type(Pmax_df))
-
     # join optimal capacities with edge for geometry
     edge_w_caps = edge.join(Pmax_df)
     edge_w_caps = edge_w_caps.join(x_df)
@@ -95,11 +90,7 @@ def run_dhmin(infdb):
     # edge_w_caps.to_sql("other_results", engine, schema=output_schema, if_exists="replace")
 
     result_df = edge_w_caps[["Pmax", "x", "geom"]]
-    # result_df = edge_w_caps[["Pmax", "x", "geometry"]]
-    
-    log.error(edge_w_caps)
-    log.error(type(edge_w_caps))
-    log.error(type(result_df))
+
     # Save edge with joined capacities to PostGIS
     result_df.to_postgis("edge_results", engine, schema=output_schema, if_exists="replace")
     # result_df.to_sql("edge_results", engine, schema=output_schema, if_exists="replace")

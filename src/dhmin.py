@@ -279,15 +279,15 @@ def pipe_capacity_rule(m, i, j, t):
     
 def pipe_usage_rule(m, i,j ,t):
     # return m.Pin[i,j,t] <= m.y[i,j,t] * m.edges.loc[(i,j), 'cap_max']
-    return m.Pin[i,j,t] <= m.y[i,j,t] * 100000
+    return m.Pin[i,j,t] <= m.y[i,j,t] * 160000
     
 def must_build_rule(m, i, j):
     # return m.x[i,j] >= m.edges.loc[(i,j), 'must_build']
-    return m.x[i,j] >= 1
+    return m.x[i,j] >= 0
 
 def build_capacity_rule(m, i, j):
     # return m.Pmax[i,j] <= m.x[i,j] * m.edges.loc[(i,j), 'cap_max']
-    return m.Pmax[i,j] <= m.x[i,j] * 100000
+    return m.Pmax[i,j] <= m.x[i,j] * 160000
 
 def unidirectionality_rule(m, i, j, t):
     return m.y[i,j,t] + m.y[j,i,t] <= 1
@@ -303,7 +303,6 @@ def built_then_use_rule(m, i, j, t):
     
 def source_vertices_rule(m, i, t):
     if i in m.source_vertex:
-        # return m.Q[i,t] <= m.vertices.loc[i]['capacity'] * m.availability[i,t]
         return m.Q[i,t] <= m.vertices.loc[i]['capacity'] * m.availability[i,t]
     else:
         return m.Q[i,t] <= 0

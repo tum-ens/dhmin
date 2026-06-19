@@ -23,11 +23,12 @@ dhmin:
             exposed_port: None
             epsg: None
     tech_parameters:
-        c_fix: 600 # (€/m) fixed pipe investment
+        c_fix: 6 # (€/m) fixed pipe investment
         c_var: 0.015 # (€/kW/m) variable pipe investment
         c_om: 5 # (€/m) operation & maintenance
         c_heat: 0.09
-        r_heat: 0.15 # (€/kWh) retail price for heat
+        # r_heat: 0.15 # (€/kWh) retail price for heat
+        r_heat: 10 # (€/kWh) retail price for heat
 
         # cannot compute anf(x, y) in yaml directly
         annuity_n: 40
@@ -42,8 +43,9 @@ dhmin:
         edge:
             cnct_quota: 1
             pipe_exists: 0
+            cap_max: 99999999999
         vertex:
-            cost_heat: 0
+            cost_heat: 0.01
             # capacity: 999999999999
 
 
