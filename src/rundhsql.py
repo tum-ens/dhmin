@@ -33,12 +33,18 @@ def run_dhmin(infdb):
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
     sql = f"SELECT * FROM {output_schema}.{vertex_table} WHERE AGS = '{ags}'"
     vertex = gpd.read_postgis(sql, engine)
+    vertex.rename(inplace=True, columns={"id": "Vertex"})
     # vertex = gpd.read_file("shp/mnl/vertex.shp")  # for testing without database
     # vertex.rename(inplace=True, columns={"Vertex": "id"})
 
     edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
     sql = f"SELECT * FROM {output_schema}.{edge_table} WHERE AGS = '{ags}'"
     edge = gpd.read_postgis(sql, engine)
+    edge.rename(inplace=True, columns={
+        "source": "Vertex1",
+        "target": "Vertex2",
+        "street_length": "length"
+    })
     # edge = gpd.read_file("shp/mnl/edge.shp")  # for testing without database
     # edge.rename(inplace=True, columns={
     #     "demand": "total_heat_demand",
@@ -57,8 +63,8 @@ def run_dhmin(infdb):
 
 
     # set indices to agree with Excel format
-    edge.set_index(['source', 'target'], inplace = True)
-    vertex.set_index("id", inplace=True)
+    vertex.set_index("Vertex", inplace=True)
+    edge.set_index(['Vertex1', 'Vertex2'], inplace = True)
 
 
     # at this point, rundh.py, rundhshp.py and rundhsql.py work identically!
@@ -82,6 +88,9 @@ def run_dhmin(infdb):
     # read time-independent variable values to DataFrames')
     Pmax_df = dhmin.extract_variable_values(prob, 'Pmax')
     x_df = dhmin.extract_variable_values(prob, 'x')
+
+    # log.error(Pmax_df)
+    # log.error(edge.index)
 
     # join optimal capacities with edge for geometry
     edge_w_caps = edge.join(Pmax_df)

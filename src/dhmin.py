@@ -71,8 +71,8 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     
     # make edges symmetric by duplicating each row (i,j) to (j,i)
     edges_tmp = edge.copy()
-    edges_tmp.index.names = ['target', 'source']
-    edges_tmp = edges_tmp.reorder_levels(['source', 'target'])
+    edges_tmp.index.names = ['Vertex2', 'Vertex1']
+    edges_tmp = edges_tmp.reorder_levels(['Vertex1', 'Vertex2'])
     # edges = edges_tmp.append(edges, verify_integrity=True)
     edges = pd.concat([edge, edges_tmp], verify_integrity=True)
     del edges_tmp
@@ -121,7 +121,7 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
                                 len(source_vertex)), 
                                dtype=int)
      
-    # MODEL
+# MODEL
     
     # Sets
     m.vertex = pyomo.Set(initialize=vertex.index)
@@ -136,59 +136,57 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     
     # derive delta and eta from edge attributes
     m.delta = pyomo.Param(m.edge, initialize=dict(
-                    edges['peak']
-                        * tech_parameters["edge"]['cnct_quota']
-                        * tech_parameters['concurrence']
-                    + edges['street_length']
+                    edges['peak'] 
+                        * edges['cnct_quota']
+                        * tech_parameters['concurrence'] +
+                    edges['length']
                         * tech_parameters['thermal_loss_fix']
                     ))
     m.eta = pyomo.Param(m.edge, initialize=dict(
-                  1 - (edges['street_length']
+                  1 - (edges['length']
                        * tech_parameters['thermal_loss_var'])
                   ))
-
     
     # cost coefficients for objective function
     
     # k_fix: power-independent investment and operation & maintenance costs for 
     # pipes (EUR/a)
     m.k_fix = pyomo.Param(m.edge, initialize=dict(
-                    edges['street_length']
+                    edges['length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_fix'] 
                         * tech_parameters['annuity']
-                        * (1 - tech_parameters["edge"]['pipe_exists'])
-                    + edges['street_length']
+                        * (1 - edges['pipe_exist']) +
+                    edges['length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_om']
                     ))
     
     # k_var: power-dependent pipe investment costs (EUR/kW/a)
     m.k_var = pyomo.Param(m.edge, initialize=dict(
-                    edges['street_length']
+                    edges['length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_var'] 
                         * tech_parameters['annuity']
-                        * (1 - tech_parameters["edge"]['pipe_exists'])
+                        * (1- edges['pipe_exist'])
                     ))
     
     # k_heat: costs for heat generation (EUR/h)
     # as the source-term for power flow is lowered by concurrence effect (cf.
     # m.delta), for conversion to energy integral, it must be removed again
-    m.k_heat = pyomo.Param(m.vertex, initialize=(
-                     tech_parameters["vertex"]['cost_heat']
+    m.k_heat = pyomo.Param(m.vertex, initialize=dict(
+                     vertex['cost_heat']
                         / tech_parameters['concurrence']
                      ))
     
     # r_heat: revenue for heat delivery (EUR/h)
     #
     m.r_heat = pyomo.Param(m.edge, initialize=dict(
-                    edges['peak']
+                     edges['peak']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
-                        * tech_parameters["edge"]['cnct_quota']
+                        * edges['cnct_quota']
                         * tech_parameters['r_heat']
                      ))
-
     m.availability = pyomo.Param(m.source_vertex, m.timesteps, initialize={
             (s,t[0]): availability[x,y]
             for y,s in enumerate(source_vertex)
@@ -278,16 +276,13 @@ def pipe_capacity_rule(m, i, j, t):
     return m.Pin[i,j,t] <= m.Pmax[i,j]
     
 def pipe_usage_rule(m, i,j ,t):
-    # return m.Pin[i,j,t] <= m.y[i,j,t] * m.edges.loc[(i,j), 'cap_max']
-    return m.Pin[i,j,t] <= m.y[i,j,t] * 160000
+    return m.Pin[i,j,t] <= m.y[i,j,t] * m.edges.loc[(i,j), 'cap_max']
     
 def must_build_rule(m, i, j):
-    # return m.x[i,j] >= m.edges.loc[(i,j), 'must_build']
-    return m.x[i,j] >= 0
+    return m.x[i,j] >= m.edges.loc[(i,j), 'must_build']
 
 def build_capacity_rule(m, i, j):
-    # return m.Pmax[i,j] <= m.x[i,j] * m.edges.loc[(i,j), 'cap_max']
-    return m.Pmax[i,j] <= m.x[i,j] * 160000
+    return m.Pmax[i,j] <= m.x[i,j] * m.edges.loc[(i,j), 'cap_max']
 
 def unidirectionality_rule(m, i, j, t):
     return m.y[i,j,t] + m.y[j,i,t] <= 1
@@ -358,7 +353,7 @@ def extract_variable_values(model, var_name):
     var_data = [var[index].value for index in var.keys()]
 
     # Create a MultiIndex from the variable keys
-    index = pd.MultiIndex.from_tuples(var.keys(), names=['source', 'target'])
+    index = pd.MultiIndex.from_tuples(var.keys(), names=['Vertex1', 'Vertex2'])
 
     # Convert to DataFrame
     df = pd.DataFrame(var_data, columns=[var_name], index=index)

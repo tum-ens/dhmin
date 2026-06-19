@@ -42,11 +42,12 @@ dhmin:
 
         edge:
             cnct_quota: 1
-            pipe_exists: 0
-            cap_max: 99999999999
+            pipe_exist: 0
+            cap_max: 9999999
+            must_build: 0
         vertex:
             cost_heat: 0.01
-            # capacity: 999999999999
+            cap_source: 9999999
 
 
     data:

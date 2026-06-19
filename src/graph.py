@@ -20,6 +20,7 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
     output_schema = infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"])
     edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
+    tech_parameters = infdb.get_config_value([infdb.get_toolname(), "tech_parameters"])
     ags = infdb.get_env_variable("AGS")
 
     # Ensure source and target columns exist on the edge table
@@ -40,21 +41,30 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
             SELECT
                 row_number() OVER () as id,
                 -- {input_schema}.{input_table}.street_id as id,
-                '{ags}' as ags, total_heat_demand, total_pmax as peak, street_length, geom,
+                '{ags}' as ags,
+                total_heat_demand, total_pmax as peak,
+                street_length,
+                {tech_parameters["edge"]["cnct_quota"]} as cnct_quota,
+                {tech_parameters["edge"]["pipe_exist"]} as pipe_exist,
+                {tech_parameters["edge"]["cap_max"]} as cap_max,
+                {tech_parameters["edge"]["must_build"]} as must_build,
+                geom,
                 CAST(NULL as INTEGER) as source,
                 CAST(NULL as INTEGER) as target,
                 CAST(NULL as FLOAT) as x1,
                 CAST(NULL as FLOAT) as y1,
                 CAST(NULL as FLOAT) as x2,
                 CAST(NULL as FLOAT) as y2
-            FROM {input_schema}.{input_table};
+            FROM {input_schema}.{input_table} LIMIT 100;
         """)
 
 
         # Step 1: Create the vertices table using pgr_extractVertices
         conn.execute_query(f"""
             CREATE TABLE {output_schema}.{vertex_table} AS
-            SELECT id, '{ags}' as ags, 0 as init, 0 as capacity, geom, in_edges, out_edges, x, y
+            SELECT id, '{ags}' as ags, 0 as init, 0 as capacity,
+            {tech_parameters["vertex"]["cost_heat"]} as cost_heat,
+            geom, in_edges, out_edges, x, y
             FROM pgr_extractVertices('SELECT id, geom FROM {output_schema}.{edge_table} ORDER BY id');
         """)
 
@@ -125,12 +135,13 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         insert_center_node AS (
             -- 4. Insert the new node using SELECT to grab variables from the CTEs
             -- TODO: Replace these column names with your actual dhmin.nodes schema
-            INSERT INTO dhmin.nodes (id, ags, init, capacity, geom, in_edges, out_edges, x, y)
+            INSERT INTO dhmin.nodes (id, ags, init, capacity, cost_heat, geom, in_edges, out_edges, x, y)
             SELECT 
                 999999,                -- Assuming 0 is the hardcoded ID for your center point
                 '{ags}',            -- Your Python variable interpolation
                 1,                -- Hardcoded flag
-                999999999,
+                {tech_parameters["vertex"]["cap_source"]},
+                {tech_parameters["vertex"]["cost_heat"]},
                 c.center_point, 
                 ARRAY[]::BIGINT[],                     -- Empty array of BIGINTs for in_edges
                 ARRAY[888888]::BIGINT[],   -- Array containing the nearest node ID
@@ -143,15 +154,19 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         insert_edge AS (
             -- 5. Insert the new edge (wrapped in a CTE so we can chain the UPDATE)
             INSERT INTO dhmin.edges (
-                id, ags, total_heat_demand, peak, street_length, geom, 
+                id, ags, total_heat_demand, peak, street_length, cnct_quota, pipe_exist, cap_max, must_build, geom, 
                 source, target, x1, y1, x2, y2
             )
             SELECT
                 888888, 
                 '{ags}',
-                30000,                                                 
-                30000,                                                 
-                cn.distance_to_center,                             
+                0,                                                 
+                0,                                                 
+                cn.distance_to_center,
+                0,
+                0,
+                0,
+                0,
                 ST_MakeLine(c.center_point, cn.closest_node_geom), 
                 999999,                                                 
                 cn.closest_node_id,                                
