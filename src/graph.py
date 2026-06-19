@@ -58,7 +58,7 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         # Step 1: Create the vertices table using pgr_extractVertices
         conn.execute_query(f"""
             CREATE TABLE {output_schema}.{vertex_table} AS
-            SELECT id, '{ags}' as ags, 0 as init, geom, in_edges, out_edges, x, y
+            SELECT id, '{ags}' as ags, 0 as init, 0 as capacity, geom, in_edges, out_edges, x, y
             FROM pgr_extractVertices('SELECT id, geom FROM {output_schema}.{edge_table} ORDER BY id');
         """)
 
@@ -129,11 +129,12 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         insert_center_node AS (
             -- 4. Insert the new node using SELECT to grab variables from the CTEs
             -- TODO: Replace these column names with your actual dhmin.nodes schema
-            INSERT INTO dhmin.nodes (id, ags, init, geom, in_edges, out_edges, x, y)
+            INSERT INTO dhmin.nodes (id, ags, init, capacity, geom, in_edges, out_edges, x, y)
             SELECT 
                 999999,                -- Assuming 0 is the hardcoded ID for your center point
                 '{ags}',            -- Your Python variable interpolation
                 1,                -- Hardcoded flag
+                99999999,
                 c.center_point, 
                 ARRAY[]::BIGINT[],                     -- Empty array of BIGINTs for in_edges
                 ARRAY[888888]::BIGINT[],   -- Array containing the nearest node ID

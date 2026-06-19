@@ -139,12 +139,10 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
                     edges['peak']
                         * tech_parameters["edge"]['cnct_quota']
                         * tech_parameters['concurrence']
-                    # + edges['length']
                     + edges['street_length']
                         * tech_parameters['thermal_loss_fix']
                     ))
     m.eta = pyomo.Param(m.edge, initialize=dict(
-                #   1 - (edges['length']
                   1 - (edges['street_length']
                        * tech_parameters['thermal_loss_var'])
                   ))
@@ -156,12 +154,10 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     # pipes (EUR/a)
     m.k_fix = pyomo.Param(m.edge, initialize=dict(
                     edges['street_length']
-                    # edges['length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_fix'] 
                         * tech_parameters['annuity']
                         * (1 - tech_parameters["edge"]['pipe_exists'])
-                    # + edges['length']
                     + edges['street_length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_om']
@@ -169,7 +165,6 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     
     # k_var: power-dependent pipe investment costs (EUR/kW/a)
     m.k_var = pyomo.Param(m.edge, initialize=dict(
-                    # edges['length']
                     edges['street_length']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * tech_parameters['c_var'] 
@@ -309,7 +304,7 @@ def built_then_use_rule(m, i, j, t):
 def source_vertices_rule(m, i, t):
     if i in m.source_vertex:
         # return m.Q[i,t] <= m.vertices.loc[i]['capacity'] * m.availability[i,t]
-        return m.Q[i,t] <= 99999999 * m.availability[i,t]
+        return m.Q[i,t] <= m.vertices.loc[i]['capacity'] * m.availability[i,t]
     else:
         return m.Q[i,t] <= 0
 
