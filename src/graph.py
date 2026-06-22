@@ -165,7 +165,7 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
                 cn.distance_to_center,
                 0,
                 0,
-                0,
+                {tech_parameters["vertex"]["cap_source"]},
                 0,
                 ST_MakeLine(c.center_point, cn.closest_node_geom), 
                 999999,                                                 

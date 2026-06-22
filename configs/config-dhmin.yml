@@ -28,7 +28,7 @@ dhmin:
         c_om: 0.05 # (€/m) operation & maintenance
         c_heat: 0.0009
         # r_heat: 0.15 # (€/kWh) retail price for heat
-        r_heat: 10 # (€/kWh) retail price for heat
+        r_heat: 2 # (€/kWh) retail price for heat
 
         # cannot compute anf(x, y) in yaml directly
         annuity_n: 40
@@ -41,16 +41,18 @@ dhmin:
         concurrence: 1 # (%) concurrence effect
 
         edge:
-            cnct_quota: 1
+            cnct_quota: 0.5
             pipe_exist: 0
-            cap_max: 9999999
+            cap_max: 2147483647
             must_build: 0
         vertex:
-            cost_heat: 1
-            cap_source: 9999999
+            cost_heat: 0.10
+            cap_source: 2147483647
 
 
     data:
+        heat_center_node_id: 0
+        heat_center_edge_id: 0
         input_schema: linear_heat_density
         input_table: linear_heat_density
         output_schema: dhmin   # needs to be snake_case
