@@ -9,7 +9,7 @@ from . import dhmin
 
 # config
 params = {'r_heat':0.07} # only specify changed values
-timesteps = [(1600,.8),(1040,.5)] # list of (duration [hours], scaling_factor) tuples
+# timesteps = [(1600,.8),(1040,.5)] # list of (duration [hours], scaling_factor) tuples
                               # annual fulload hours = sum(t, duration[t]*sf[t]) = 1800
 
 def run_dhmin(infdb):
@@ -68,7 +68,7 @@ def run_dhmin(infdb):
     # geometry information
 
     # get model
-    prob = dhmin.create_model(infdb, vertex, edge, params, timesteps)
+    prob = dhmin.create_model(infdb, vertex, edge, params)
     
     # create solver instance
     solver = SolverFactory('appsi_highs')   # gurobi
