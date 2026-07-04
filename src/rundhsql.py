@@ -71,8 +71,8 @@ def run_dhmin(infdb):
     prob = dhmin.create_model(infdb, vertex, edge)
     
     # create solver instance
-    solver = SolverFactory('appsi_highs')   # gurobi
-    # solver = SolverFactory('gurobi')   # gurobi
+    # solver = SolverFactory('appsi_highs')   # gurobi
+    solver = SolverFactory('gurobi')   # gurobi
     
     # solver interface (GLPK)
     result = solver.solve(prob, timelimit=66660, tee=True)

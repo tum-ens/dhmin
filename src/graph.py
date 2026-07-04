@@ -1,4 +1,4 @@
-
+import os
 # NOTE: Intermediate implementation; will be moved to dhmintools.py.
 
 def build_pgr_network_topology(infdb, ags: int) -> None:
@@ -15,13 +15,86 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
     This replaces the deprecated pgr_createTopology() function.
     """
 
+    ags = infdb.get_env_variable("AGS")
     input_schema = infdb.get_config_value([infdb.get_toolname(), "data", "input_schema"])
     input_table = infdb.get_config_value([infdb.get_toolname(), "data", "input_table"])
     output_schema = infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"])
     edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
-    tech_parameters = infdb.get_config_value([infdb.get_toolname(), "tech_parameters"])
-    ags = infdb.get_env_variable("AGS")
+
+    # 2. Read all four nested tech_parameters for the edge
+    tech_edge_cnct_quota = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "cnct_quota"])
+    tech_edge_pipe_exist = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "pipe_exist"])
+    tech_edge_cap_max    = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "cap_max"])
+    tech_edge_must_build = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "must_build"])
+
+    tech_vertex_cost_heat = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "vertex", "cost_heat"])
+    tech_vertex_cap_source = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "vertex", "cap_source"])
+
+
+    format_params = {
+        "ags": ags,
+        "input_schema": input_schema,
+        "input_table": input_table,
+        "output_schema": output_schema,
+        "edge_table": edge_table,
+        "vertex_table": vertex_table,
+
+        # flatten the nested config values       
+        "tech_edge_cnct_quota": tech_edge_cnct_quota,
+        "tech_edge_pipe_exist": tech_edge_pipe_exist,
+        "tech_edge_cap_max": tech_edge_cap_max,
+        "tech_edge_must_build": tech_edge_must_build,
+
+        "tech_vertex_cost_heat": tech_vertex_cost_heat,
+        "tech_vertex_cap_source": tech_vertex_cap_source
+    }
+
+
+        # log.info("Running SQL scripts ...")
+        # format_params = {
+        #     "ags": ags,
+        #     "buildings_to_streets_schema": infdb.get_config_value(
+        #         [infdb.get_toolname(), "data", "input", "buildings-to-streets", "schema"]
+        #     ),
+        #     "buildings_to_streets_table": infdb.get_config_value(
+        #         [infdb.get_toolname(), "data", "input", "buildings-to-streets", "table"]
+        #     ),
+        #     "buildings_to_streets_building_id_column": infdb.get_config_value(
+        #         [infdb.get_toolname(), "data", "input", "buildings-to-streets", "id-building-column"]
+        #     ),
+        #     "buildings_to_streets_ways_id_column": infdb.get_config_value(
+        #         [infdb.get_toolname(), "data", "input", "buildings-to-streets", "id-ways-column"]
+        #     ),
+
+        #     "streets_schema": infdb.get_config_value([infdb.get_toolname(), "data", "input", "streets", "schema"]),
+        #     "streets_table": infdb.get_config_value([infdb.get_toolname(), "data", "input", "streets", "table"]),
+        #     "streets_id_expr": streets_id_expr,
+        #     "streets_geom": infdb.get_config_value([infdb.get_toolname(), "data", "input", "streets", "geom-column"]),
+        #     "heat_demand_schema": infdb.get_config_value(
+        #         [infdb.get_toolname(), "data", "input", "heat-demand", "schema"]
+        #     ),
+        #     "heat_demand_table": infdb.get_config_value(
+        #         [infdb.get_toolname(), "data", "input", "heat-demand", "table"]
+        #     ),
+        #     "heat_demand_id_expr": heat_demand_id_expr,
+        #     "heat_demand_geom": infdb.get_config_value(
+        #         [infdb.get_toolname(), "data", "input", "heat-demand", "geom-column"]
+        #     ),
+        #     "heat_demand_column": f'"{
+        #         infdb.get_config_value([infdb.get_toolname(), "data", "input", "heat-demand", "heat-demand-column"])
+        #     }"',
+        #     "output_schema": infdb.get_config_value([infdb.get_toolname(), "data", "output", "schema"]),
+        #     "output_table": infdb.get_config_value([infdb.get_toolname(), "data", "output", "table"]), 
+        #     "tool_name": infdb.get_toolname(),
+        #     "process_id": os.getpid(),
+            
+        # }
+    SQL_DIR = os.path.join("sql")  # add subfolders here if needed ("sql/subfolder")
+    infdb.connect().execute_sql_files(SQL_DIR, format_params=format_params)
+
+
+    return
 
     # Ensure source and target columns exist on the edge table
     # (required before pgr_extractVertices can work)
@@ -32,8 +105,12 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
 
     with infdb.connect() as conn:
         # Drop existing tables table if they exist
-        conn.execute_query(f"DROP TABLE IF EXISTS {output_schema}.{edge_table} CASCADE;")
-        conn.execute_query(f"DROP TABLE IF EXISTS {output_schema}.{vertex_table} CASCADE;")
+        # conn.execute_query(f"DROP TABLE IF EXISTS {output_schema}.{edge_table} CASCADE;")
+        # conn.execute_query(f"DROP TABLE IF EXISTS {output_schema}.{vertex_table} CASCADE;")
+
+        conn.execute_query(f"DELETE FROM {output_schema}.{edge_table} WHERE ags={ags}")
+        conn.execute_query(f"DELETE FROM {output_schema}.{vertex_table} WHERE ags={ags}")
+        
 
         # Step 0: Create vertex table from linear_heat_density
         conn.execute_query(f"""
@@ -93,9 +170,9 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         # Step 3: Update target nodes - link end of each edge to matching vertex
         conn.execute_query(f"""
             WITH
-                in_coming AS (
+            in_coming AS (
                 SELECT id AS vid, unnest(in_edges) AS eid, x, y
-            FROM {output_schema}.{vertex_table}
+                FROM {output_schema}.{vertex_table}
             )
             UPDATE {output_schema}.{edge_table}
             SET target = vid, x2 = x, y2 = y
