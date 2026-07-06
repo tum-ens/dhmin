@@ -83,7 +83,7 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
         m.neighbours.setdefault(i, [])
         m.neighbours[i].append(j)
         
-    #
+    
     m.vertices = vertex.copy()
     m.edges = edges.copy()
     

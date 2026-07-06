@@ -77,6 +77,7 @@ dhmin:
 
 
     data:
+        id_synthesis_ags_offset: 6
         heat_center_node_id: 0
         heat_center_edge_id: 0
         input_schema: linear_heat_density

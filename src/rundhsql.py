@@ -24,6 +24,7 @@ def run_dhmin(infdb):
     # Get input schema from config
     input_schema = infdb.get_config_value([infdb.get_toolname(), "data", "input_schema"])
     output_schema = infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"])
+    output_table = infdb.get_config_value([infdb.get_toolname(), "data", "output_table"])
     # ags = "09780139" # Sonthofen
     ags = infdb.get_env_variable("AGS")
     # log.error(type(ags))
@@ -56,7 +57,6 @@ def run_dhmin(infdb):
     # log.error(vertex.columns.values)
     # log.error(edge.shape)
     # log.error(vertex.shape)
-
 
     # set indices to agree with Excel format
     vertex.set_index("Vertex", inplace=True)
@@ -92,10 +92,12 @@ def run_dhmin(infdb):
     edge_w_caps = edge.join(Pmax_df)
     edge_w_caps = edge_w_caps.join(x_df)
 
+    log.error(edge_w_caps.info)
+
     # edge_w_caps.to_sql("other_results", engine, schema=output_schema, if_exists="replace")
 
-    result_df = edge_w_caps[["Pmax", "x", "geom"]]
+    result_df = edge_w_caps[["Pmax", "x", "ags", "geom"]]
 
     # Save edge with joined capacities to PostGIS
-    result_df.to_postgis("edge_results", engine, schema=output_schema, if_exists="replace")
+    result_df.to_postgis(output_table, engine, schema=output_schema, if_exists="append")
     # result_df.to_sql("edge_results", engine, schema=output_schema, if_exists="replace")

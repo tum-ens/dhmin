@@ -19,8 +19,10 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
     input_schema = infdb.get_config_value([infdb.get_toolname(), "data", "input_schema"])
     input_table = infdb.get_config_value([infdb.get_toolname(), "data", "input_table"])
     output_schema = infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"])
+    output_table = infdb.get_config_value([infdb.get_toolname(), "data", "output_table"])
     edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
+    id_synthesis_ags_offset = infdb.get_config_value([infdb.get_toolname(), "data", "id_synthesis_ags_offset"])
 
     # 2. Read all four nested tech_parameters for the edge
     tech_edge_cnct_quota = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "cnct_quota"])
@@ -37,8 +39,10 @@ def build_pgr_network_topology(infdb, ags: int) -> None:
         "input_schema": input_schema,
         "input_table": input_table,
         "output_schema": output_schema,
+        "output_table": output_table,
         "edge_table": edge_table,
         "vertex_table": vertex_table,
+        "id_prefix": int(ags) * 10 ** id_synthesis_ags_offset,
 
         # flatten the nested config values       
         "tech_edge_cnct_quota": tech_edge_cnct_quota,

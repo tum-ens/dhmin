@@ -1,5 +1,5 @@
-DROP TABLE IF EXISTS {output_schema}.{edge_table} CASCADE;
-DROP TABLE IF EXISTS {output_schema}.{vertex_table} CASCADE;
+-- DROP TABLE IF EXISTS {output_schema}.{edge_table} CASCADE;
+-- DROP TABLE IF EXISTS {output_schema}.{vertex_table} CASCADE;
 
 CREATE TABLE IF NOT EXISTS {output_schema}.{edge_table} (
     id BIGINT PRIMARY KEY,
@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS {output_schema}.{edge_table} (
     cap_max INTEGER,
     must_build INTEGER,
     geom GEOMETRY,
-    source INTEGER,
-    target INTEGER
+    source BIGINT,
+    target BIGINT
 );
 CREATE INDEX IF NOT EXISTS {edge_table}_geom_idx ON {output_schema}.{edge_table} USING GIST (geom);
 
@@ -29,13 +29,21 @@ CREATE TABLE IF NOT EXISTS {output_schema}.{vertex_table} (
 );
 CREATE INDEX IF NOT EXISTS {vertex_table}_geom_idx ON {output_schema}.{vertex_table} USING GIST (geom);
 
+-- CREATE TABLE IF NOT EXISTS {output_schema}.{output_table} (
+--     pmax DOUBLE PRECISION,
+--     x DOUBLE PRECISION,
+--     geom GEOMETRY
+-- );
+
 
 DELETE FROM {output_schema}.{edge_table} WHERE ags='{ags}';
 DELETE FROM {output_schema}.{vertex_table} WHERE ags='{ags}';
+-- DELETE FROM {output_schema}.{output_table} WHERE ags='{ags}';
 
 INSERT INTO {output_schema}.{edge_table}
 SELECT
-    hashtext(street_id)::bigint,
+    {id_prefix} + row_number() OVER(),
+    -- hashtext(street_id)::bigint,
     -- ('x' || left(md5(street_id), 16))::bit(64)::bigint,
     '{ags}',
     total_heat_demand,
@@ -69,16 +77,17 @@ WHERE gemeindeschluessel = '{ags}';
 
 INSERT INTO {output_schema}.{vertex_table}
 SELECT
-    hashtext(npj.id)::bigint,
+    {id_prefix} + row_number() OVER(),
+    -- hashtext(npj.id)::bigint,
     '{ags}',
     0 as init,
     0 as capacity,
     0 as cost_heat,
     nodes.geom,
     nodes.in_edges, nodes.out_edges
-FROM pgr_extractVertices('SELECT id, geom FROM {output_schema}.{edge_table} WHERE ags=''{ags}'' ORDER BY id') as nodes
-JOIN basedata.nodes_per_junction npj on
-    nodes.geom = npj.geom;
+FROM pgr_extractVertices('SELECT id, geom FROM {output_schema}.{edge_table} WHERE ags=''{ags}'' ORDER BY id') as nodes;
+-- JOIN basedata.nodes_per_junction npj on
+--     nodes.geom = npj.geom;
 
 -- CREATE TABLE {output_schema}.{vertex_table} AS
 -- SELECT id, '{ags}' as ags, 0 as init, 0 as capacity,
@@ -99,6 +108,7 @@ SET source = vid
 FROM out_going
 WHERE id = eid
     AND ags = '{ags}';
+
 
 WITH
 in_coming AS (
@@ -149,14 +159,14 @@ insert_center_node AS (
 -- TODO: Replace these column names with your actual dhmin.nodes schema
 INSERT INTO dhmin.nodes (id, ags, init, capacity, cost_heat, geom, in_edges, out_edges)
 SELECT 
-    hashtext('{ags}')::bigint,                -- Assuming 0 is the hardcoded ID for your center point
+    {id_prefix},                -- Assuming 0 is the hardcoded ID for your center point
     '{ags}',            -- Your Python variable interpolation
     1,                -- init
     {tech_vertex_cap_source},
     {tech_vertex_cost_heat},
     c.center_point, 
     ARRAY[]::BIGINT[],                     -- Empty array of BIGINTs for in_edges
-    ARRAY[hashtext('{ags}')::bigint + 1]::BIGINT[]   -- Array containing the nearest node ID
+    ARRAY[{id_prefix}]::BIGINT[]   -- Array containing the nearest node ID
 FROM weighted_center c
 CROSS JOIN closest_node cn
 RETURNING id
@@ -168,7 +178,7 @@ INSERT INTO dhmin.edges (
     source, target
 )
 SELECT
-    hashtext('{ags}')::bigint + 1, 
+    {id_prefix}, 
     '{ags}',
     0,                                                 
     0,                                                 
@@ -178,7 +188,7 @@ SELECT
     {tech_vertex_cap_source},
     0,
     ST_MakeLine(c.center_point, cn.closest_node_geom), 
-    hashtext('{ags}')::bigint,                                                 
+    {id_prefix},                                                 
     cn.closest_node_id                     
 FROM weighted_center c
 CROSS JOIN closest_node cn
@@ -186,7 +196,7 @@ RETURNING ags -- Just returning a dummy value to satisfy the CTE syntax
 )
 -- 6. Update the closest node to include the new center node (0) in its in_edges array
 UPDATE dhmin.nodes n
-SET in_edges = array_append(n.in_edges, hashtext('{ags}')::bigint + 1)
+SET in_edges = array_append(n.in_edges, {id_prefix})
 FROM closest_node cn
 WHERE n.id = cn.closest_node_id;
 
