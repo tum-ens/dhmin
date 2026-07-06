@@ -1,6 +1,16 @@
 -- DROP TABLE IF EXISTS {output_schema}.{edge_table} CASCADE;
 -- DROP TABLE IF EXISTS {output_schema}.{vertex_table} CASCADE;
 
+-- DO $$
+-- DECLARE
+--     v_changelog_id BIGINT;
+-- BEGIN
+
+-- -- create a new changelog id and store it in a variable for later reference in the insert statements
+-- SELECT public.fn_begin_changelog('dhmin', 'no comment', session_user::TEXT, '{ags}', 'jajaja') INTO v_changelog_id;
+
+CREATE SCHEMA IF NOT EXISTS {output_schema};
+
 CREATE TABLE IF NOT EXISTS {output_schema}.{edge_table} (
     id BIGINT PRIMARY KEY,
     ags TEXT,
@@ -29,16 +39,17 @@ CREATE TABLE IF NOT EXISTS {output_schema}.{vertex_table} (
 );
 CREATE INDEX IF NOT EXISTS {vertex_table}_geom_idx ON {output_schema}.{vertex_table} USING GIST (geom);
 
--- CREATE TABLE IF NOT EXISTS {output_schema}.{output_table} (
---     pmax DOUBLE PRECISION,
---     x DOUBLE PRECISION,
---     geom GEOMETRY
--- );
+CREATE TABLE IF NOT EXISTS {output_schema}.{output_table} (
+    pmax DOUBLE PRECISION,
+    x DOUBLE PRECISION,
+    ags TEXT,
+    geom GEOMETRY
+);
 
 
 DELETE FROM {output_schema}.{edge_table} WHERE ags='{ags}';
 DELETE FROM {output_schema}.{vertex_table} WHERE ags='{ags}';
--- DELETE FROM {output_schema}.{output_table} WHERE ags='{ags}';
+DELETE FROM {output_schema}.{output_table} WHERE ags='{ags}';
 
 INSERT INTO {output_schema}.{edge_table}
 SELECT

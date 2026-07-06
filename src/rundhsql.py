@@ -2,7 +2,6 @@ from . import dhmin
 import geopandas as gpd
 from pyomo.opt.base import SolverFactory
 import pyomo.environ as pe
-import geoalchemy2
 import os
 
 from . import dhmin
@@ -99,5 +98,21 @@ def run_dhmin(infdb):
     result_df = edge_w_caps[["Pmax", "x", "ags", "geom"]]
 
     # Save edge with joined capacities to PostGIS
-    result_df.to_postgis(output_table, engine, schema=output_schema, if_exists="append")
+    try:
+        result_df.to_postgis(
+            output_table,
+            engine,
+            schema=output_schema,
+            if_exists="append",
+            index=False,
+        )
+    except ValueError as e:
+        result_df.to_postgis(
+            output_table,
+            engine,
+            schema=output_schema,
+            if_exists="replace",
+            index=False,
+        )
+
     # result_df.to_sql("edge_results", engine, schema=output_schema, if_exists="replace")
