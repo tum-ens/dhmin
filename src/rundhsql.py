@@ -1,15 +1,10 @@
 from . import dhmin
 import geopandas as gpd
 from pyomo.opt.base import SolverFactory
+# import nessecary for gurobi solver
 import pyomo.environ as pe
-import os
 
 from . import dhmin
-
-# config
-#params = {'r_heat':0.07} # only specify changed values
-# timesteps = [(1600,.8),(1040,.5)] # list of (duration [hours], scaling_factor) tuples
-                              # annual fulload hours = sum(t, duration[t]*sf[t]) = 1800
 
 def run_dhmin(infdb):
 
@@ -20,16 +15,13 @@ def run_dhmin(infdb):
     # Create InfDB database engine
     engine = infdb.get_db_engine()
 
-    # Get input schema from config
-    input_schema = infdb.get_config_value([infdb.get_toolname(), "data", "input_schema"])
+    # read config
     output_schema = infdb.get_config_value([infdb.get_toolname(), "data", "output_schema"])
     output_table = infdb.get_config_value([infdb.get_toolname(), "data", "output_table"])
-    # ags = "09780139" # Sonthofen
+    solver = infdb.get_config_value([infdb.get_toolname(), "data", "solver"])
     ags = infdb.get_env_variable("AGS")
-    # log.error(type(ags))
-    # log.error(ags)
 
-    # read vertices and edges from shapefiles
+    # read vertices and edges from either database or shapefiles
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
     sql = f"SELECT * FROM {output_schema}.{vertex_table} WHERE AGS = '{ags}'"
     vertex = gpd.read_postgis(sql, engine)
@@ -39,6 +31,8 @@ def run_dhmin(infdb):
     edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
     sql = f"SELECT * FROM {output_schema}.{edge_table} WHERE AGS = '{ags}'"
     edge = gpd.read_postgis(sql, engine)
+
+    # rename columns to comply with dhmin expectations
     edge.rename(inplace=True, columns={
         "source": "Vertex1",
         "target": "Vertex2",
@@ -50,32 +44,22 @@ def run_dhmin(infdb):
     # })
     # edge.rename_geometry("geom", inplace=True)
 
-    # log.debug(edge.head())
-
-    # log.error(edge.columns.values)
-    # log.error(vertex.columns.values)
-    # log.error(edge.shape)
-    # log.error(vertex.shape)
-
-    # set indices to agree with Excel format
+    # set indexes for performant retrieval
     vertex.set_index("Vertex", inplace=True)
     edge.set_index(['Vertex1', 'Vertex2'], inplace = True)
-
-
-    # at this point, rundh.py, rundhshp.py and rundhsql.py work identically!
-    # dhmin.create_model must not rely on vertex/edge DataFrames to contain any
-    # geometry information
 
     # get model
     prob = dhmin.create_model(infdb, vertex, edge)
     
     # create solver instance
-    # solver = SolverFactory('appsi_highs')   # gurobi
-    solver = SolverFactory('gurobi')   # gurobi
+    solver = SolverFactory(solver)     # appsi_highs - free - open source   - slow
+                                       # gurobi      - paid - closed source - fast (factor of 10)
+                                       #             - (WLS Academic) https://portal.gurobi.com/iam/licenses/request
+                                       #              https://gitlab.lrz.de/tum-ens/dhmin/-/blob/infdb_2/compose.yml?ref_type=heads#L15
     
     # solver interface (GLPK)
-    result = solver.solve(prob, timelimit=66660, tee=True)
-    #prob.solutions.load_from(result)
+    # "result" variable can be safely ignored - actual results are written in the dhmin model
+    result = solver.solve(prob, timelimit=120, tee=True)
 
     # use special-purpose function to plot power flows (works unchanged!)
     #dhmintools.plot_flows_min(prob)
@@ -84,20 +68,14 @@ def run_dhmin(infdb):
     Pmax_df = dhmin.extract_variable_values(prob, 'Pmax')
     x_df = dhmin.extract_variable_values(prob, 'x')
 
-    # log.error(Pmax_df)
-    # log.error(edge.index)
-
     # join optimal capacities with edge for geometry
     edge_w_caps = edge.join(Pmax_df)
     edge_w_caps = edge_w_caps.join(x_df)
 
-    log.error(edge_w_caps.info)
-
-    # edge_w_caps.to_sql("other_results", engine, schema=output_schema, if_exists="replace")
-
     result_df = edge_w_caps[["Pmax", "x", "ags", "geom"]]
 
     # Save edge with joined capacities to PostGIS
+    # Not my proudest patch of code, but when appending to an empty database you get an error.
     try:
         result_df.to_postgis(
             output_table,
@@ -114,5 +92,3 @@ def run_dhmin(infdb):
             if_exists="replace",
             index=False,
         )
-
-    # result_df.to_sql("edge_results", engine, schema=output_schema, if_exists="replace")

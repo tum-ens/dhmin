@@ -23,7 +23,7 @@ dhmin:
             exposed_port: None
             epsg: None
     tech_parameters:
-        # realistic values from NEED_Postermaster = just r_heat and concurrence are modified to get results
+        # more realistic values from NEED_Postermaster = just r_heat and concurrence are modified to get results
         c_fix: 720 # (€/m) fixed pipe investment
         c_var: 0.1 # (€/kW/m) variable pipe investment
         c_om: 10 # (€/m) operation & maintenance
@@ -77,9 +77,8 @@ dhmin:
 
 
     data:
+        solver: gurobi
         id_synthesis_ags_offset: 6
-        heat_center_node_id: 0
-        heat_center_edge_id: 0
         input_schema: linear_heat_density
         input_table: linear_heat_density
         output_schema: dhmin   # needs to be snake_case

@@ -1,9 +1,7 @@
 ﻿""" DHMIN: a weakly temporal district heating topology optimization model
-
 """
-
-import warnings
 import pyomo.core as pyomo
+from pyomo.environ import Any
 
 import numpy as np
 import pandas as pd
@@ -73,7 +71,6 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     edges_tmp = edge.copy()
     edges_tmp.index.names = ['Vertex2', 'Vertex1']
     edges_tmp = edges_tmp.reorder_levels(['Vertex1', 'Vertex2'])
-    # edges = edges_tmp.append(edges, verify_integrity=True)
     edges = pd.concat([edge, edges_tmp], verify_integrity=True)
     del edges_tmp
     
@@ -84,6 +81,7 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
         m.neighbours[i].append(j)
         
     
+    # insert edges and vertices into model
     m.vertices = vertex.copy()
     m.edges = edges.copy()
     
@@ -94,8 +92,8 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
         ]
     
     # derive subset of source vertices, i.e. those with column 'init' set to 1
+    # dhmin starts its algorithm at these Vertices - in this implementation, there is only one source Vertex
     source_vertex = vertex[vertex.init == 1].index
-    # source_vertex = vertex.index
 
     # timestep preparation
     if timesteps:
@@ -132,7 +130,7 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     m.source_vertex = pyomo.Set(initialize=source_vertex)
     
     # Parameters
-    m.tech_parameters = pyomo.Param(m.tech_params, initialize=tech_parameters)
+    m.tech_parameters = pyomo.Param(m.tech_params, initialize=tech_parameters, within=Any)
     
     # derive delta and eta from edge attributes
     m.delta = pyomo.Param(m.edge, initialize=dict(
@@ -327,6 +325,7 @@ def obj_rule(m):
     
 
 def anf(n, i):
+    # This formular actually computes the Capital Recovery Factor :/
     """calculate annuity factor
     
     Args:
