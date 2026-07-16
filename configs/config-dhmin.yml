@@ -24,60 +24,32 @@ dhmin:
             epsg: None
     tech_parameters:
         # more realistic values from NEED_Postermaster = just r_heat and concurrence are modified to get results
-        c_fix: 720 # (€/m) fixed pipe investment
-        c_var: 0.1 # (€/kW/m) variable pipe investment
-        c_om: 10 # (€/m) operation & maintenance
-        r_heat: 9999 # (€/kWh) retail price for heat
+        c_fix: 800 # (€/m) fixed pipe investment
+        c_var: 0.015 # (€/kW/m) variable pipe investment
+        c_om: 5 # (€/m) operation & maintenance
+        r_heat: 0.07 # (€/kWh) retail price for heat
 
         # cannot compute anf(x, y) in yaml directly
         annuity_n: 40
         annuity_i: 0.06
 
         # X.0e-X - ".0" is neccessary because pythons yaml.safeload() will load it as string otherwise
-        thermal_loss_fix: 20.0e-6 # (kW/m) fixed thermal losses
-        thermal_loss_var: 20.0e-9 # (kW/kW/m) variable thermal losses
+        thermal_loss_fix: 20.0e-3 # (kW/m) fixed thermal losses
+        thermal_loss_var: 1.0e-7 # (kW/kW/m) variable thermal losses
 
-        concurrence: 31 # (%) concurrence effect
+        concurrence: 1 # concurrence effect
 
         edge:
-            cnct_quota: 0.7
+            cnct_quota: 1
             pipe_exist: 0
             cap_max: 2147483647
             must_build: 0
         vertex:
-            cost_heat: 0.001
+            cost_heat: 0.03
             cap_source: 2147483647
 
-        # very optimistic values that are meant to push maximal netwok expansion - achieves good results
-        # c_fix: 6 # (€/m) fixed pipe investment
-        # c_var: 0.00015 # (€/kW/m) variable pipe investment
-        # c_om: 0.05 # (€/m) operation & maintenance
-        # c_heat: 0.0009
-        # # r_heat: 0.15 # (€/kWh) retail price for heat
-        # r_heat: 2 # (€/kWh) retail price for heat
-
-        # # cannot compute anf(x, y) in yaml directly
-        # annuity_n: 40
-        # annuity_i: 0.06
-
-        # # X.0e-X is neccessary because pythons yaml.safeload() will load it as string otherwise
-        # thermal_loss_fix: 20.0e-5 # (kW/m) fixed thermal losses
-        # thermal_loss_var: 1.0e-9 # (kW/kW/m) variable thermal losses
-
-        # concurrence: 1 # (%) concurrence effect
-
-        # edge:
-        #     cnct_quota: 0.5
-        #     pipe_exist: 0
-        #     cap_max: 2147483647
-        #     must_build: 0
-        # vertex:
-        #     cost_heat: 0.001
-        #     cap_source: 2147483647
-
-
     data:
-        solver: gurobi
+        solver: gurobi  # highs
         id_synthesis_ags_offset: 6
         input_schema: linear_heat_density
         input_table: linear_heat_density

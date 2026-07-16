@@ -14,4 +14,4 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-infdb = { path = "/workspaces/infdb_package", editable = true }
+pyinfdb = { path = "/workspaces/infdb_package", editable = true }

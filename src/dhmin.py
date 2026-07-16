@@ -180,7 +180,7 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     # r_heat: revenue for heat delivery (EUR/h)
     #
     m.r_heat = pyomo.Param(m.edge, initialize=dict(
-                     edges['peak']
+                     edges['total_heat_demand']
                         * 0.5 # x and Pmax are forced in both directions (i,j),(j,i)
                         * edges['cnct_quota']
                         * tech_parameters['r_heat']
