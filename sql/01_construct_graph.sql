@@ -1,7 +1,11 @@
 -- 1. import edges from Linear Heat Density
 INSERT INTO {output_schema}.{edge_table}
 SELECT
-    {id_prefix} + row_number() OVER() as id,
+    -- Deterministic id assignment: row_number() without ORDER BY follows the arbitrary
+    -- scan order and changes between runs, which made the downstream parallel-edge
+    -- deduplication (04_dhmin_fix.sql) keep a different edge each run and thus produced
+    -- non-reproducible optimization results.
+    {id_prefix} + row_number() OVER(ORDER BY ST_AsBinary(geom), total_heat_demand, street_length) as id,
     '{ags}',
     total_heat_demand,
     total_pmax,
@@ -19,7 +23,7 @@ WHERE gemeindeschluessel = '{ags}';
  -- 2. use pdr_extractVerticies to sythesize the nodes
 INSERT INTO {output_schema}.{vertex_table}
 SELECT
-    {id_prefix} + row_number() OVER() as id,
+    {id_prefix} + row_number() OVER(ORDER BY ST_AsBinary(nodes.geom)) as id,
     '{ags}',
     0 as init,
     0 as capacity,

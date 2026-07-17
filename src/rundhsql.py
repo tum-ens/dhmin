@@ -23,13 +23,17 @@ def run_dhmin(infdb):
 
     # read vertices and edges from either database or shapefiles
     vertex_table = infdb.get_config_value([infdb.get_toolname(), "data", "vertex_table"])
-    sql = f"SELECT * FROM {output_schema}.{vertex_table} WHERE AGS = '{ags}'"
+    # ORDER BY id: without it, PostgreSQL returns rows in arbitrary scan order, the Pyomo
+    # model is assembled in a different order each run, and under the poor numerical
+    # conditioning of the big-M formulation Gurobi then terminates at slightly different
+    # "optimal" solutions. Deterministic ordering makes runs bit-identical.
+    sql = f"SELECT * FROM {output_schema}.{vertex_table} WHERE AGS = '{ags}' ORDER BY id"
     vertex = gpd.read_postgis(sql, engine)
     vertex.rename(inplace=True, columns={"id": "Vertex"})
     # vertex = gpd.read_file("shp/mnl/vertex.shp")  # for testing without database
 
     edge_table = infdb.get_config_value([infdb.get_toolname(), "data", "edge_table"])
-    sql = f"SELECT * FROM {output_schema}.{edge_table} WHERE AGS = '{ags}'"
+    sql = f"SELECT * FROM {output_schema}.{edge_table} WHERE AGS = '{ags}' ORDER BY id"
     edge = gpd.read_postgis(sql, engine)
 
     # rename columns to comply with dhmin expectations
@@ -59,7 +63,7 @@ def run_dhmin(infdb):
     
     # solver interface (GLPK)
     # "result" variable can be safely ignored - actual results are written in the dhmin model
-    result = solver.solve(prob, timelimit=120, tee=True)
+    result = solver.solve(prob, timelimit=480, tee=True)
 
     # use special-purpose function to plot power flows (works unchanged!)
     #dhmintools.plot_flows_min(prob)
