@@ -61,9 +61,14 @@ def run_dhmin(infdb):
                                        #             - (WLS Academic) https://portal.gurobi.com/iam/licenses/request
                                        #              https://gitlab.lrz.de/tum-ens/dhmin/-/blob/infdb_2/compose.yml?ref_type=heads#L15
     
-    # solver interface (GLPK)
+    # Solver options are read from the config (data/solver_options) and passed through
+    # to the solver. NOTE: the previously used `timelimit=` keyword was silently ignored
+    # by the Gurobi interface (runs exceeded it); options passed via `options=` do reach
+    # the solver. A documented MIPGap terminates large instances (e.g., Oberhausen) in
+    # minutes instead of branching for hours over a planning-irrelevant final per-mille.
+    solver_options = infdb.get_config_value([infdb.get_toolname(), "data", "solver_options"]) or {}
     # "result" variable can be safely ignored - actual results are written in the dhmin model
-    result = solver.solve(prob, timelimit=480, tee=True)
+    result = solver.solve(prob, tee=True, options=solver_options)
 
     # use special-purpose function to plot power flows (works unchanged!)
     #dhmintools.plot_flows_min(prob)

@@ -42,14 +42,20 @@ dhmin:
         edge:
             cnct_quota: 1
             pipe_exist: 0
-            cap_max: 2147483647
+            cap_max: 1.0e9
             must_build: 0
         vertex:
             cost_heat: 0.03
-            cap_source: 2147483647
+            cap_source: 1.0e9
 
     data:
         solver: gurobi  # highs
+        solver_options:
+            MIPGap: 0.005     # 0.5% relative gap: planning-adequate precision (~0.3 M EUR
+                              # on a 56 M EUR NPV); terminates Oberhausen in minutes.
+            TimeLimit: 1800   # hard safety limit in seconds (enforced, unlike the old
+                              # `timelimit=` keyword which the interface ignored)
+            Seed: 0           # fixed solver seed for reproducible runs
         id_synthesis_ags_offset: 6
         input_schema: linear_heat_density
         input_table: linear_heat_density
