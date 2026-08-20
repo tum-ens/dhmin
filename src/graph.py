@@ -1,6 +1,8 @@
 import os
 # NOTE: Intermediate implementation; will be moved to dhmintools.py.
 
+TOPOLOGY_BUILD_LOCK_KEY = "dhmin.build_pgr_network_topology"
+
 def build_pgr_network_topology(infdb) -> None:
     """Builds the pgRouting-compatible network topology from the updated `ways_tem` table.
 
@@ -54,6 +56,27 @@ def build_pgr_network_topology(infdb) -> None:
         "tech_vertex_cap_source": tech_vertex_cap_source
     }
     SQL_DIR = os.path.join("sql")  # add subfolders here if needed ("sql/subfolder")
-    infdb.connect().execute_sql_files(SQL_DIR, format_params=format_params)
+
+    # The SQL files include shared DDL (CREATE/ALTER TABLE and CREATE INDEX). When
+    # several AGS runs start in parallel, PostgreSQL can deadlock while those
+    # statements compete for AccessExclusiveLock on the same dhmin tables. A session
+    # advisory lock keeps topology preparation serialized while the solver stage can
+    # still run concurrently after the lock is released.
+    log = infdb.get_logger()
+    with infdb.connect() as client:
+        log.info("Waiting for topology build lock...")
+        client.execute_query(
+            "SELECT pg_advisory_lock(hashtext(%s))",
+            (TOPOLOGY_BUILD_LOCK_KEY,),
+        )
+        log.info("Acquired topology build lock")
+        try:
+            client.execute_sql_files(SQL_DIR, format_params=format_params)
+        finally:
+            client.execute_query(
+                "SELECT pg_advisory_unlock(hashtext(%s))",
+                (TOPOLOGY_BUILD_LOCK_KEY,),
+            )
+            log.info("Released topology build lock")
 
     return
