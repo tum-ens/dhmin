@@ -49,7 +49,7 @@ dhmin:
             cap_source: 1.0e9
 
     data:
-        solver: gurobi  # highs
+        solver: highs # gurobi  -  highs  -  appsi_highs
         solver_options:
             MIPGap: 0.005     # 0.5% relative gap: planning-adequate precision (~0.3 M EUR
                               # on a 56 M EUR NPV); terminates Oberhausen in minutes.

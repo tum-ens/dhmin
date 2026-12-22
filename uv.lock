@@ -37,7 +37,7 @@ requires-dist = [
     { name = "gurobipy" },
     { name = "highspy" },
     { name = "pandas" },
-    { name = "pyinfdb" },
+    { name = "pyinfdb", editable = "/workspaces/infdb_package" },
     { name = "pyomo" },
 ]
 
@@ -201,7 +201,7 @@ wheels = [
 [[package]]
 name = "pyinfdb"
 version = "0.1.0"
-source = { registry = "https://pypi.org/simple" }
+source = { editable = "/workspaces/infdb_package" }
 dependencies = [
     { name = "dotenv" },
     { name = "geopandas" },
@@ -209,9 +209,14 @@ dependencies = [
     { name = "pyyaml" },
     { name = "sqlalchemy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/85/45/3657888de165f166e22870d6466948c910503ce51af9a7dad4a5c26fdeb5/pyinfdb-0.1.0.tar.gz", hash = "sha256:92d9ac56551db68889b953593e4a031cae966c58e812ba417906ff6467031ca4", size = 16946, upload-time = "2026-05-29T12:36:08.846Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/9b/bc/2da815cf63afb314c83f89388df900d51407250ee0817eaab926fe1df306/pyinfdb-0.1.0-py3-none-any.whl", hash = "sha256:27b432ee59c9ea551a8c151fa98536c56ae389534cad2584e8493d85af6a81c2", size = 10793, upload-time = "2026-05-29T12:36:07.592Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "dotenv" },
+    { name = "geopandas" },
+    { name = "psycopg2-binary" },
+    { name = "pyyaml" },
+    { name = "sqlalchemy" },
 ]
 
 [[package]]
