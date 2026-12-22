@@ -1,7 +1,6 @@
 services:
     dhmin:
-        profiles:
-            - dhmin
+        profiles: [ "dhmin" ]
         image: infdb/dhmin:latest
         build:
             context: .
@@ -21,6 +20,6 @@ services:
         environment:
             - UV_LINK_MODE=copy
             - GRB_LICENSE_FILE=/opt/gurobi/gurobi.lic
-        # depends_on:
-        #     linear-heat-density:
-        #         condition: service_completed_successfully
+        depends_on:
+            linear-heat-density:
+                condition: service_completed_successfully
