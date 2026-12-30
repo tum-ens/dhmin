@@ -1,10 +1,12 @@
 from . import dhmin
 import geopandas as gpd
 from pyomo.opt.base import SolverFactory
+
 # import nessecary for gurobi solver
 import pyomo.environ as pe
 
 from . import dhmin
+
 
 def run_dhmin(infdb):
 
@@ -37,11 +39,7 @@ def run_dhmin(infdb):
     edge = gpd.read_postgis(sql, engine)
 
     # rename columns to comply with dhmin expectations
-    edge.rename(inplace=True, columns={
-        "source": "Vertex1",
-        "target": "Vertex2",
-        "street_length": "length"
-    })
+    edge.rename(inplace=True, columns={"source": "Vertex1", "target": "Vertex2", "street_length": "length"})
     # edge = gpd.read_file("shp/mnl/edge.shp")  # for testing without database
     # edge.rename(inplace=True, columns={
     #     "demand": "total_heat_demand",
@@ -50,17 +48,17 @@ def run_dhmin(infdb):
 
     # set indexes for performant retrieval
     vertex.set_index("Vertex", inplace=True)
-    edge.set_index(['Vertex1', 'Vertex2'], inplace = True)
+    edge.set_index(["Vertex1", "Vertex2"], inplace=True)
 
     # get model
     prob = dhmin.create_model(infdb, vertex, edge)
-    
+
     # create solver instance
-    solver = SolverFactory(solver)     # appsi_highs - free - open source   - slow
-                                       # gurobi      - paid - closed source - fast (factor of 10)
-                                       #             - (WLS Academic) https://portal.gurobi.com/iam/licenses/request
-                                       #              https://gitlab.lrz.de/tum-ens/dhmin/-/blob/infdb_2/compose.yml?ref_type=heads#L15
-    
+    solver = SolverFactory(solver)  # appsi_highs - free - open source   - slow
+    # gurobi      - paid - closed source - fast (factor of 10)
+    #             - (WLS Academic) https://portal.gurobi.com/iam/licenses/request
+    #              https://gitlab.lrz.de/tum-ens/dhmin/-/blob/infdb_2/compose.yml?ref_type=heads#L15
+
     # Solver options are read from the config (data/solver_options) and passed through
     # to the solver. NOTE: the previously used `timelimit=` keyword was silently ignored
     # by the Gurobi interface (runs exceeded it); options passed via `options=` do reach
@@ -71,11 +69,11 @@ def run_dhmin(infdb):
     result = solver.solve(prob, tee=True, options=solver_options)
 
     # use special-purpose function to plot power flows (works unchanged!)
-    #dhmintools.plot_flows_min(prob)
+    # dhmintools.plot_flows_min(prob)
 
     # read time-independent variable values to DataFrames')
-    Pmax_df = dhmin.extract_variable_values(prob, 'Pmax')
-    x_df = dhmin.extract_variable_values(prob, 'x')
+    Pmax_df = dhmin.extract_variable_values(prob, "Pmax")
+    x_df = dhmin.extract_variable_values(prob, "x")
 
     # join optimal capacities with edge for geometry
     edge_w_caps = edge.join(Pmax_df)

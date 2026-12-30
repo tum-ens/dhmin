@@ -3,6 +3,7 @@ import os
 
 TOPOLOGY_BUILD_LOCK_KEY = "dhmin.build_pgr_network_topology"
 
+
 def build_pgr_network_topology(infdb) -> None:
     """Builds the pgRouting-compatible network topology from the updated `ways_tem` table.
 
@@ -29,12 +30,11 @@ def build_pgr_network_topology(infdb) -> None:
     # 2. Read all four nested tech_parameters for the edge
     tech_edge_cnct_quota = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "cnct_quota"])
     tech_edge_pipe_exist = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "pipe_exist"])
-    tech_edge_cap_max    = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "cap_max"])
+    tech_edge_cap_max = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "cap_max"])
     tech_edge_must_build = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "edge", "must_build"])
 
     tech_vertex_cost_heat = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "vertex", "cost_heat"])
     tech_vertex_cap_source = infdb.get_config_value([infdb.get_toolname(), "tech_parameters", "vertex", "cap_source"])
-
 
     format_params = {
         "ags": ags,
@@ -44,16 +44,14 @@ def build_pgr_network_topology(infdb) -> None:
         "output_table": output_table,
         "edge_table": edge_table,
         "vertex_table": vertex_table,
-        "id_prefix": int(ags) * 10 ** id_synthesis_ags_offset,
-
-        # flatten the nested config values       
+        "id_prefix": int(ags) * 10**id_synthesis_ags_offset,
+        # flatten the nested config values
         "tech_edge_cnct_quota": tech_edge_cnct_quota,
         "tech_edge_pipe_exist": tech_edge_pipe_exist,
         "tech_edge_cap_max": tech_edge_cap_max,
         "tech_edge_must_build": tech_edge_must_build,
-
         "tech_vertex_cost_heat": tech_vertex_cost_heat,
-        "tech_vertex_cap_source": tech_vertex_cap_source
+        "tech_vertex_cap_source": tech_vertex_cap_source,
     }
     SQL_DIR = os.path.join("sql")  # add subfolders here if needed ("sql/subfolder")
 
