@@ -1,9 +1,5 @@
-from . import dhmin
 import geopandas as gpd
 from pyomo.opt.base import SolverFactory
-
-# import nessecary for gurobi solver
-import pyomo.environ as pe
 
 from . import dhmin
 

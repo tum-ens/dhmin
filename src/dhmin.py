@@ -1,11 +1,9 @@
 ﻿"""DHMIN: a weakly temporal district heating topology optimization model"""
 
-import pyomo.core as pyomo
-from pyomo.environ import Any
-
 import numpy as np
 import pandas as pd
-import geopandas as gpd
+import pyomo.core as pyomo
+from pyomo.environ import Any
 
 
 def read_excel(filename):
