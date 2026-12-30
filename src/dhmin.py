@@ -1,4 +1,4 @@
-﻿"""
+"""
 DHMIN: a weakly temporal district heating topology optimization model
 """
 
