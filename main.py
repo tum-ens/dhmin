@@ -4,9 +4,9 @@ Handles InfDB initialization, database connection, logging, and demo execution.
 """
 
 # Import packages
-import os
 from pyinfdb import InfDB
-from src import rundhsql, demo, graph
+
+from src import graph, rundhsql
 
 
 def main():
@@ -26,13 +26,13 @@ def main():
 
     try:
         # ===========================================================
-        # Generate graph topology for dhmin 
+        # Generate graph topology for dhmin
         # ===========================================================
         log.info("Building Graph ...")
         graph.build_pgr_network_topology(infdb)
 
         # ===========================================================
-        # Run dhmin 
+        # Run dhmin
         # ===========================================================
         log.info("Running dhmin ...")
         rundhsql.run_dhmin(infdb)
