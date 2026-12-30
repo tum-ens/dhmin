@@ -8,7 +8,7 @@ SELECT
     {id_prefix} + row_number() OVER(ORDER BY ST_AsBinary(geom), total_heat_demand, street_length) as id,
     '{ags}',
     total_heat_demand,
-    total_pmax,
+    total_pmax / 1000,
     street_length,
     {tech_edge_cnct_quota},
     {tech_edge_pipe_exist},
