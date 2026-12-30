@@ -61,8 +61,9 @@ def run_dhmin(infdb):
     # the solver. A documented MIPGap terminates large instances (e.g., Oberhausen) in
     # minutes instead of branching for hours over a planning-irrelevant final per-mille.
     solver_options = infdb.get_config_value([infdb.get_toolname(), "data", "solver_options"]) or {}
-    # "result" variable can be safely ignored - actual results are written in the dhmin model
-    result = solver.solve(prob, tee=True, options=solver_options)
+
+    #  return value of solve() can be safely ignored - actual results are written in the dhmin model
+    solver.solve(prob, tee=True, options=solver_options)
 
     # use special-purpose function to plot power flows (works unchanged!)
     # dhmintools.plot_flows_min(prob)
@@ -87,7 +88,7 @@ def run_dhmin(infdb):
             if_exists="append",
             index=False,
         )
-    except ValueError as e:
+    except ValueError:
         result_df.to_postgis(
             output_table,
             engine,

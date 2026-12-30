@@ -1,4 +1,6 @@
-﻿"""DHMIN: a weakly temporal district heating topology optimization model"""
+﻿"""
+DHMIN: a weakly temporal district heating topology optimization model
+"""
 
 import numpy as np
 import pandas as pd
@@ -24,7 +26,7 @@ def read_excel(filename):
     return data
 
 
-def create_model(infdb, vertex, edge, params={}, timesteps=[]):
+def create_model(infdb, vertex, edge, params=None, timesteps=None):
     """return a DHMIN model instance from nodes and edges DataFrame
 
     Args:
@@ -48,7 +50,11 @@ def create_model(infdb, vertex, edge, params={}, timesteps=[]):
     are to be respected.
 
     """
-    log = infdb.get_logger()
+    # log = infdb.get_logger()
+    if timesteps is None:
+        timesteps = []
+    if params is None:
+        params = {}
     m = pyomo.ConcreteModel()
     m.name = "DHMIN"
 
